@@ -113,7 +113,22 @@ func forecastPlain(in *insight, ts, gs []string, cc ChatContext) plain {
 			break
 		}
 	}
-	if asked != "" {
+	if asked == "" && contains(ts, "dasha") {
+		// "Which dasha am I in, and when does it change?" leads with the
+		// running periods and their end dates.
+		cur := in.f.Vimshottari.Current
+		p.say(in.periodNow())
+		if cur.Antara != "" && cur.Antara != cur.Maha {
+			line := fmt.Sprintf("Inside it, the shorter %s sub-period (antardasha) runs until %s", engine.GrahaEnglish(cur.Antara), day(cur.To))
+			for _, a := range in.f.Vimshottari.Antaras {
+				if a.From == cur.To {
+					line += fmt.Sprintf(", when %s's sub-period begins", theName(a.Lord))
+				}
+			}
+			p.say(line + ".")
+		}
+		p.point(fmt.Sprintf("Until %s: %s", now.To.Format("2 January 2006"), lowerFirst(now.Summary)))
+	} else if asked != "" {
 		found := false
 		for _, ev := range cc.Events {
 			if ev.Kind == "ingress" && ev.Graha == asked {

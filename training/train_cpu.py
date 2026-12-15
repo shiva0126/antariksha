@@ -1,14 +1,18 @@
 """Fine-tune a small Astrisk model on this machine's CPU (no GPU needed).
 
-Two stages with LoRA on Qwen3-0.6B (Apache-2.0):
-  books  read passages of the public-domain classics (.runtime/llm-data/books.jsonl)
-  sft    answer like Astrisk: questions on every checked book rule
-         (book-qa.jsonl) and compressed chart questions (compact.jsonl)
+Stages with LoRA on Qwen3-0.6B (Apache-2.0), each continuing the last:
+  books    read passages of the public-domain classics (.runtime/llm-data/books.jsonl)
+  sft      answer like Astrisk: questions on every checked book rule
+           (book-qa.jsonl) and compressed chart questions (compact.jsonl)
+  predict  timing and matching answers from the TIMING / MATCH lines
+           (predict-train.jsonl, llmdata predicttrain), kinds interleaved so
+           any time budget covers all of them, with some book rules mixed in
 
 Then the adapter is merged and saved as a Hugging Face model for GGUF export.
 
   PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage books --minutes 60
   PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage sft --minutes 150
+  PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage predict --minutes 480 --max-len 1300
   PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage merge
 
 Each stage stops after --minutes (the data is shuffled, so a time budget
@@ -69,6 +73,36 @@ def chat_examples(tok, max_len):
     return out
 
 
+def predict_examples(tok, max_len):
+    by_kind = {}
+    for r in read("predict-train.jsonl"):
+        by_kind.setdefault(r["meta"]["kind"], []).append(r)
+    for rows in by_kind.values():
+        random.shuffle(rows)
+    qa = read("book-qa.jsonl")
+    random.shuffle(qa)
+    # Round-robin over the kinds; one book rule after every five examples.
+    order, i = [], 0
+    while any(by_kind.values()):
+        for kind in sorted(by_kind):
+            if by_kind[kind]:
+                order.append(by_kind[kind].pop())
+                if len(order) % 5 == 0 and i < len(qa):
+                    order.append(qa[i])
+                    i += 1
+    out = []
+    for r in order:
+        msgs = r["messages"]
+        prompt = tok.apply_chat_template(msgs[:-1], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        full = prompt + msgs[-1]["content"] + "<|im_end|>\n"
+        p_ids = tok(prompt, add_special_tokens=False)["input_ids"]
+        ids = tok(full, add_special_tokens=False)["input_ids"]
+        if len(ids) > max_len:
+            continue
+        out.append((ids, [-100] * len(p_ids) + ids[len(p_ids):]))
+    return out
+
+
 def answer_loss(model, x, y):
     """Next-token loss on the labelled positions only. The vocabulary has
     ~152k entries, so logits for every position of a 700-token example would
@@ -91,8 +125,8 @@ def train(stage, minutes, max_len, threads, lr):
     if os.environ.get("TRAIN_CHECKPOINTING") == "1":  # saves memory, costs ~25% speed
         model.gradient_checkpointing_enable()
         model.enable_input_require_grads()
-    prev = os.path.join(OUT, "adapter-books")
-    if stage == "sft" and os.path.isdir(prev):
+    prev = os.path.join(OUT, {"sft": "adapter-books", "predict": "adapter-sft"}.get(stage, ""))
+    if stage in ("sft", "predict") and os.path.isdir(prev):
         model = PeftModel.from_pretrained(model, prev, is_trainable=True)
         log(f"continuing from {prev}")
     else:
@@ -100,7 +134,7 @@ def train(stage, minutes, max_len, threads, lr):
                          target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
         model = get_peft_model(model, cfg)
     model.print_trainable_parameters()
-    data = book_examples(tok, max_len) if stage == "books" else chat_examples(tok, max_len)
+    data = {"books": book_examples, "sft": chat_examples, "predict": predict_examples}[stage](tok, max_len)
     if stage == "books":
         random.shuffle(data)
     log(f"stage {stage}: {len(data)} examples, budget {minutes} min, {threads} threads")
@@ -146,8 +180,8 @@ def train(stage, minutes, max_len, threads, lr):
 def merge():
     tok = AutoTokenizer.from_pretrained(BASE)
     model = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.float32)
-    # The sft adapter continues the books adapter, so merge only the latest.
-    for stage in ("sft", "books"):
+    # Each adapter continues the one before, so merge only the latest.
+    for stage in ("predict", "sft", "books"):
         path = os.path.join(OUT, f"adapter-{stage}")
         if os.path.isdir(path):
             model = PeftModel.from_pretrained(model, path).merge_and_unload()
@@ -161,7 +195,7 @@ def merge():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["books", "sft", "merge"], required=True)
+    ap.add_argument("--stage", choices=["books", "sft", "predict", "merge"], required=True)
     ap.add_argument("--minutes", type=float, default=60)
     ap.add_argument("--max-len", type=int, default=768)
     ap.add_argument("--threads", type=int, default=3)

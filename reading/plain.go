@@ -461,9 +461,13 @@ func matchPlain(mc MatchChatContext, boy, girl *insight, ts []string) plain {
 			return
 		}
 		line := fmt.Sprintf("In South Indian matching, %d of the 10 poruthams match", m.PoruthamGood)
-		if len(essential) > 0 {
-			line += fmt.Sprintf(", but %s, which families treat as essential, does not", joinAnd(essential))
-		} else {
+		switch {
+		case len(essential) == 2:
+			line += ", but neither essential one, Rajju nor Vedha, does"
+		case len(essential) == 1:
+			other := map[string]string{"Rajju": "Vedha", "Vedha": "Rajju"}[essential[0]]
+			line += fmt.Sprintf(", but %s, which families treat as essential, does not (%s is clear)", essential[0], other)
+		default:
 			line += ", and the two essential ones, Rajju and Vedha, are clear"
 		}
 		p.say(line + ".")

@@ -156,10 +156,14 @@ func predictSet(ctx context.Context, w world, n int, out string, seed int64, tra
 		if v, e := w.eng.Varshaphal(natal, year); e == nil {
 			cc.Varsha = &v
 		}
+		// Timing questions need the rising and Moon signs and the timing
+		// lines, not every placement; a short prompt also keeps CPU
+		// training affordable.
 		chart, _, _ := w.svc.CompactPair(ctx, f, rules, "When?", cc)
-		chart = strings.TrimSuffix(chart, "\nQUESTION: When?")
+		head := strings.SplitN(strings.TrimPrefix(chart, "CHART\n"), "\n", 2)[0]
+		digest := reading.TimingDigest(f, cc, now)
 		prompt := func(q string) string {
-			return chart + "\nTIMING\n" + reading.TimingDigest(f, cc, now) + "\nQUESTION: " + q
+			return "CHART\n" + head + "\nTIMING\n" + digest + "\nQUESTION: " + q
 		}
 		ref := func(q string) string {
 			a, err := w.svc.Answer(ctx, f, rules, q, nil, cc)
@@ -315,10 +319,16 @@ func predictSet(ctx context.Context, w world, n int, out string, seed int64, tra
 	if train {
 		kept := 0
 		for _, it := range items {
-			if _, failed := grade(it, it.Reference); len(failed) > 0 || it.Reference == "" {
+			// The target is the everyday part of the answer; the folded
+			// chart details are long and teach a small model little.
+			target := it.Reference
+			if i := strings.Index(target, "\n\nChart details\n"); i >= 0 {
+				target = target[:i] + "\n\nFor reflection, not certainty."
+			}
+			if _, failed := grade(it, target); len(failed) > 0 || target == "" {
 				continue
 			}
-			ex := example{Messages: []message{{"system", it.System}, {"user", it.Prompt}, {"assistant", it.Reference}}, Meta: map[string]any{"task": "predict", "kind": it.Kind}}
+			ex := example{Messages: []message{{"system", it.System}, {"user", it.Prompt}, {"assistant", target}}, Meta: map[string]any{"task": "predict", "kind": it.Kind}}
 			if err := enc.Encode(ex); err != nil {
 				return err
 			}
