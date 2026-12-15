@@ -4,6 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -188,6 +192,58 @@ func TestMatrimonyDatingFlow(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT withdrawn_at IS NOT NULL FROM matrimony_consents WHERE account_id=$1 AND purpose='publish'`, bride.id).Scan(&w)
 	if !w {
 		t.Fatal("withdrawal not recorded")
+	}
+
+	// Photo privacy: shown clearly only to matches; others get a blur.
+	upload := func(u member) string {
+		var buf bytes.Buffer
+		mp := multipart.NewWriter(&buf)
+		f, _ := mp.CreateFormFile("photo", "me.png")
+		img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+		for y := 0; y < 64; y++ {
+			for x := 0; x < 64; x++ {
+				img.Set(x, y, color.RGBA{uint8(x * 4), uint8(y * 4), uint8((x * y) % 255), 255})
+			}
+		}
+		_ = png.Encode(f, img)
+		_ = mp.WriteField("consent", "true")
+		_ = mp.Close()
+		r := httptest.NewRequest("POST", "http://example.com/api/matrimony/photos", &buf)
+		r.AddCookie(u.cookie)
+		r.Header.Set("Origin", "http://example.com")
+		r.Header.Set("Content-Type", mp.FormDataContentType())
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		var out struct{ ID string }
+		_ = json.Unmarshal([]byte(check(w, 201)), &out)
+		return out.ID
+	}
+	photo := upload(bride2)
+	p2 := profile("bride", all)
+	p2["photo_ids"], p2["photo_visibility"], p2["contact_rules"] = []string{photo}, "matched", map[string]bool{"verified_only": true}
+	check(request(bride2, "PUT", "/api/matrimony/me", p2), 200)
+	if w := request(groom3, "GET", "/api/matrimony/photos/"+photo, nil); w.Code != 200 || w.Header().Get("X-Photo-Blurred") != "1" {
+		t.Fatalf("photo before a match: %d blurred=%q", w.Code, w.Header().Get("X-Photo-Blurred"))
+	}
+	if body := check(request(groom3, "GET", "/api/matrimony/discover", nil), 200); !strings.Contains(body, `"photos_blurred":true`) {
+		t.Fatal("card does not say the photos are blurred")
+	}
+	// Who may send interests: verified members only.
+	check(request(groom3, "POST", "/api/matrimony/interests", map[string]string{"action": "send", "target": bride2.id}), 403)
+	// A matching photo on another account is flagged for moderators.
+	upload(groom3)
+	var flagged int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM matrimony_reports WHERE subject=$1 AND reporter IS NULL AND category='fake'`, groom3.id).Scan(&flagged)
+	if flagged != 1 {
+		t.Fatalf("duplicate photo flags %d", flagged)
+	}
+	// After a match the photo is clear.
+	p2["contact_rules"] = map[string]bool{}
+	check(request(bride2, "PUT", "/api/matrimony/me", p2), 200)
+	check(request(groom3, "POST", "/api/matrimony/interests", map[string]string{"action": "send", "target": bride2.id}), 200)
+	check(request(bride2, "POST", "/api/matrimony/interests", map[string]string{"action": "send", "target": groom3.id}), 200)
+	if w := request(groom3, "GET", "/api/matrimony/photos/"+photo, nil); w.Code != 200 || w.Header().Get("X-Photo-Blurred") != "" {
+		t.Fatalf("photo after a match: %d blurred=%q", w.Code, w.Header().Get("X-Photo-Blurred"))
 	}
 
 	// The grievance contact is public.

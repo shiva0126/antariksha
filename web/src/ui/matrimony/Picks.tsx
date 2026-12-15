@@ -51,6 +51,7 @@ export function Picks() {
       ) : (
         <>
           {items[index].source === 'beyond_horoscope' && <p className="tag">Picked for shared preferences, not the horoscope</p>}
+          {items[index].source === 'family' && <p className="tag tag-good">Suggested by your family</p>}
           <ProfileCard key={items[index].id} c={items[index]} onChanged={next} onCompare={setCompare} />
           <div className="mat-picks-nav">
             <button className="ghost" disabled={index === 0} onClick={() => setIndex(i => i - 1)}>← {t('Previous')}</button>

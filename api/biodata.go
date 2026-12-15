@@ -116,10 +116,14 @@ func (s *Server) uploadMatrimonyPhoto(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	pid := randomToken()
-	_, err = tx.Exec(r.Context(), `INSERT INTO matrimony_photos(id,owner,draft_id,data,alt) VALUES($1,$2,NULLIF($3,''),$4,$5)`, pid, id, draft, data, alt)
+	hash, blurred, _ := derivePhoto(data)
+	_, err = tx.Exec(r.Context(), `INSERT INTO matrimony_photos(id,owner,draft_id,data,alt,phash,blurred) VALUES($1,$2,NULLIF($3,''),$4,$5,$6,$7)`, pid, id, draft, data, alt, hash, blurred)
 	if err != nil || tx.Commit(r.Context()) != nil {
 		problem(w, 500, fmt.Errorf("upload failed"))
 		return
+	}
+	if draft == "" && blurred != nil {
+		s.flagDuplicatePhoto(r.Context(), id, hash)
 	}
 	writeJSON(w, 201, map[string]string{"id": pid})
 }
@@ -129,18 +133,32 @@ func (s *Server) matrimonyPhoto(w http.ResponseWriter, r *http.Request, id strin
 	if forOwner == "" {
 		forOwner = id
 	}
-	var data []byte
+	var data, blurred []byte
+	var clear bool
 	// Moderators see published photos for review without being a match.
+	// Others see a photo clearly only as its owner allows (everyone, people
+	// they liked, or matches); otherwise a blurred copy.
 	moderator := s.isModerator(r, id)
-	err := s.membersDB().QueryRow(r.Context(), `SELECT ph.data FROM matrimony_photos ph WHERE ph.id=$1 AND (
+	err := s.membersDB().QueryRow(r.Context(), `SELECT ph.data,ph.blurred,
+ ph.owner=$2 OR $4 OR ph.draft_id IS NOT NULL OR matrimony_photo_clear(ph.owner,$3)
+ FROM matrimony_photos ph WHERE ph.id=$1 AND (
  ph.owner=$2 OR ($4 AND ph.draft_id IS NULL AND ph.published) OR
  (ph.draft_id IS NOT NULL AND EXISTS(SELECT 1 FROM matrimony_drafts d WHERE d.id=ph.draft_id AND d.recipient=$2 AND d.status='pending' AND NOT member_blocked(d.creator,$2))) OR
  (ph.draft_id IS NULL AND ph.published AND matrimony_visible(ph.owner,$3) AND NOT member_blocked(ph.owner,$2) AND ($2=$3 OR delegate_allowed($3,$2)))
- )`, r.PathValue("photo"), id, forOwner, moderator).Scan(&data)
+ )`, r.PathValue("photo"), id, forOwner, moderator).Scan(&data, &blurred, &clear)
 	if err != nil {
 		problem(w, 404, fmt.Errorf("photo unavailable"))
 		return
 	}
+	if !clear {
+		if blurred == nil {
+			_, blurred, _ = derivePhoto(data)
+			_, _ = s.membersDB().Exec(r.Context(), `UPDATE matrimony_photos SET blurred=$2 WHERE id=$1`, r.PathValue("photo"), blurred)
+		}
+		data = blurred
+		w.Header().Set("X-Photo-Blurred", "1")
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(data)

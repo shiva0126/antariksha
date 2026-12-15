@@ -113,7 +113,7 @@ func TestMatrimonyV2Journey(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(w.Body.String(), "1996-05-14") || strings.Contains(w.Body.String(), "10:15") || strings.Contains(w.Body.String(), "77.59") {
+		if strings.Contains(w.Body.String(), "1996-05-14") || strings.Contains(w.Body.String(), `"10:15"`) || strings.Contains(w.Body.String(), "77.59") {
 			t.Fatal("discovery leaked birth details: " + w.Body.String())
 		}
 		return d

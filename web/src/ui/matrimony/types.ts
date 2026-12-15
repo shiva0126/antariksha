@@ -16,7 +16,7 @@ export type Horoscope = {
 
 export type Candidate = {
   id: string; handle: string; details: Details; avatar: string; accent: string; age: number; photos: MatrimonyPhoto[];
-  shared_interests: string[]; verified: boolean; saved: '' | 'saved' | 'skipped'; interest: '' | 'sent' | 'received' | 'accepted' | 'declined' | 'expired';
+  shared_interests: string[]; verified: boolean; phone_verified?: boolean; photos_blurred?: boolean; saved: '' | 'saved' | 'skipped'; interest: '' | 'sent' | 'received' | 'accepted' | 'declined' | 'expired';
   horoscope: Horoscope | null; horoscope_note?: string; reasons: string[];
 };
 
@@ -40,7 +40,7 @@ export const REPORT_REASONS: [string, string][] = [
 
 export type MyProfile = {
   active: boolean; details: Details; hidden: boolean; horoscope_visible: boolean; verified: boolean;
-  saved_search: Record<string, string>; verification: null | 'pending' | 'approved' | 'rejected'; has_birth_place: boolean; email_alerts: boolean;
+  saved_search: Record<string, string>; photo_visibility?: 'all' | 'liked' | 'matched'; contact_rules?: { verified_only?: boolean; horoscope_only?: boolean }; verification: null | 'pending' | 'approved' | 'rejected'; has_birth_place: boolean; email_alerts: boolean;
 };
 
 export const displayName = (c: { handle: string; details?: Details; display_name?: string }) => c.details?.display_name || c.display_name || '@' + c.handle;

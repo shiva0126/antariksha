@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -71,6 +72,12 @@ func (s *Server) matrimonyConsents(w http.ResponseWriter, r *http.Request, id st
 	s.memberRows(w, r, `SELECT purpose,notice_version,given_at,withdrawn_at FROM matrimony_consents WHERE account_id=$1 ORDER BY purpose`, id)
 }
 
+// contactRules are a member's limits on who may send them interests.
+type contactRules struct {
+	VerifiedOnly  bool `json:"verified_only"`  // photo-reviewed or phone-verified senders only
+	HoroscopeOnly bool `json:"horoscope_only"` // senders who share horoscope matching
+}
+
 // sendInterest likes a profile. A like on someone who already liked you is a
 // match at once; like-backs don't count against the daily budget.
 func (s *Server) sendInterest(w http.ResponseWriter, r *http.Request, id, target, note string) {
@@ -101,6 +108,21 @@ func (s *Server) sendInterest(w http.ResponseWriter, r *http.Request, id, target
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "matched": true})
+		return
+	}
+	// The recipient's own rules on who may send interests.
+	var rulesRaw []byte
+	var senderVerified, senderHoro bool
+	_ = tx.QueryRow(ctx, `SELECT t.contact_rules, (me.verified_at IS NOT NULL OR EXISTS(SELECT 1 FROM member_phone ph WHERE ph.account_id=$1 AND ph.verified)), me.horoscope_visible
+ FROM matrimony_profiles t, matrimony_profiles me WHERE t.account_id=$2 AND me.account_id=$1`, id, target).Scan(&rulesRaw, &senderVerified, &senderHoro)
+	var rules contactRules
+	_ = json.Unmarshal(rulesRaw, &rules)
+	switch {
+	case rules.VerifiedOnly && !senderVerified:
+		problem(w, 403, fmt.Errorf("this member accepts interests only from verified members; get your photos reviewed in My matrimony profile"))
+		return
+	case rules.HoroscopeOnly && !senderHoro:
+		problem(w, 403, fmt.Errorf("this member accepts interests only from members who share horoscope matching"))
 		return
 	}
 	// A daily budget limits mass messaging; real interest is individual.
@@ -270,6 +292,36 @@ func (s *Server) ensurePicks(ctx context.Context, owner string) error {
 		rows.Close()
 	}
 	picks := choosePicks(all, exposure)
+	// Up to two profiles a family helper suggested go first, labelled.
+	fam := map[string]bool{}
+	if rows, err := s.membersDB().Query(ctx, `SELECT DISTINCT candidate FROM matrimony_shortlist WHERE owner=$1 AND delegate_allowed(owner,delegate)`, owner); err == nil {
+		for rows.Next() {
+			var c string
+			if rows.Scan(&c) == nil {
+				fam[c] = true
+			}
+		}
+		rows.Close()
+	}
+	var family []candidate
+	for _, c := range all {
+		if fam[c.ID] && c.Interest == "" && c.Saved != "skipped" && len(family) < 2 {
+			c.pickSource = "family"
+			family = append(family, c)
+		}
+	}
+	if len(family) > 0 {
+		rest := picks[:0:0]
+		for _, c := range picks {
+			if !fam[c.ID] {
+				rest = append(rest, c)
+			}
+		}
+		picks = append(family, rest...)
+		if len(picks) > picksPerDay {
+			picks = picks[:picksPerDay]
+		}
+	}
 	tx, err := s.membersDB().Begin(ctx)
 	if err != nil {
 		return err

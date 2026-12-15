@@ -149,7 +149,7 @@ func (s *Server) matrimonyExplanation(w http.ResponseWriter, r *http.Request, id
 	writeJSON(w, 200, out)
 }
 func (s *Server) matrimonyMe(w http.ResponseWriter, r *http.Request, id string) {
-	s.memberRows(w, r, `SELECT p.active,p.details,p.hidden,p.horoscope_visible,p.verified_at IS NOT NULL verified,p.saved_search,
+	s.memberRows(w, r, `SELECT p.active,p.details,p.hidden,p.horoscope_visible,p.verified_at IS NOT NULL verified,p.saved_search,p.photo_visibility,p.contact_rules,
  (SELECT status FROM matrimony_verifications v WHERE v.account_id=p.account_id) verification,
  a.birth_place IS NOT NULL has_birth_place,a.email_alerts
  FROM matrimony_profiles p JOIN member_accounts a ON a.id=p.account_id WHERE p.account_id=$1`, id)
@@ -190,6 +190,10 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 		// Consents, one per purpose (publish, intent, community_details,
 		// horoscope, photos); older clients send only consent and horoscope.
 		Consents map[string]bool `json:"consents"`
+		// Who sees the photos clearly (all, liked, matched) and who may send
+		// interests; both optional, keeping the current values when absent.
+		PhotoVisibility string        `json:"photo_visibility"`
+		ContactRules    *contactRules `json:"contact_rules"`
 	}
 	if !memberInput(w, r, &in) {
 		return
@@ -214,6 +218,10 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 		return
 	}
 	d := in.Details
+	if in.PhotoVisibility != "" && in.PhotoVisibility != "all" && in.PhotoVisibility != "liked" && in.PhotoVisibility != "matched" {
+		problem(w, 400, fmt.Errorf("photo visibility must be all, liked or matched"))
+		return
+	}
 	if !validMatrimonyDetails(d) || len(in.PhotoIDs) > 6 {
 		problem(w, 400, fmt.Errorf("check profile lengths and age preferences (21–100)"))
 		return
@@ -244,6 +252,13 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 	}
 	if err == nil {
 		err = recordConsents(r.Context(), tx, id, in.Consents)
+	}
+	if err == nil && in.PhotoVisibility != "" {
+		_, err = tx.Exec(r.Context(), `UPDATE matrimony_profiles SET photo_visibility=$2 WHERE account_id=$1`, id, in.PhotoVisibility)
+	}
+	if err == nil && in.ContactRules != nil {
+		raw, _ := json.Marshal(in.ContactRules)
+		_, err = tx.Exec(r.Context(), `UPDATE matrimony_profiles SET contact_rules=$2 WHERE account_id=$1`, id, raw)
 	}
 	if err == nil && in.Active {
 		_, err = tx.Exec(r.Context(), `INSERT INTO member_ip_log(account_id,event,ip) SELECT $1,'matrimony_publish',$2 WHERE NOT EXISTS(SELECT 1 FROM member_ip_log WHERE account_id=$1 AND event='matrimony_publish' AND ip=$2)`, id, clientIP(r))

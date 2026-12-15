@@ -24,6 +24,7 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
   const t = useT();
   const [d, setD] = useState<Details>(emptyBiodata), [photos, setPhotos] = useState<MatrimonyPhoto[]>([]);
   const [active, setActive] = useState(false), [horoscope, setHoroscope] = useState(false);
+  const [photoVisibility, setPhotoVisibility] = useState<'all' | 'liked' | 'matched'>('all'), [rules, setRules] = useState<{ verified_only?: boolean; horoscope_only?: boolean }>({});
   // Separate, unticked consents (DPDP Act): publish, marriage intent, community details and photos.
   const [consents, setConsents] = useState<Record<string, boolean>>({ publish: false, intent: false, community_details: false, photos: false });
   const [me, setMe] = useState<MyProfile>(), [birthPlace, setBirthPlace] = useState<Place>(), [msg, setMsg] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
     const [rows, ph, account, given] = await Promise.all([memberAPI<MyProfile[]>('/api/matrimony/me'), memberAPI<MatrimonyPhoto[]>('/api/matrimony/photos'), memberAPI<{ birth_place: { name: string; lat: number; lon: number; tz: string } | null }>('/api/me'), memberAPI<{ purpose: string; withdrawn_at: string | null }[]>('/api/matrimony/consents').catch(() => [])]);
     setConsents(c => ({ ...c, ...Object.fromEntries(given.map(g => [g.purpose, !g.withdrawn_at])) }));
     const p = rows[0];
-    if (p) { setMe(p); setActive(p.active); setHoroscope(p.horoscope_visible); setD({ ...emptyBiodata, ...p.details, social_links: p.details.social_links || [] }); }
+    if (p) { setMe(p); setActive(p.active); setPhotoVisibility(p.photo_visibility ?? 'all'); setRules(p.contact_rules ?? {}); setHoroscope(p.horoscope_visible); setD({ ...emptyBiodata, ...p.details, social_links: p.details.social_links || [] }); }
     setPhotos(ph);
     if (account.birth_place) setBirthPlace({ name: account.birth_place.name, region: '', lat: account.birth_place.lat, lon: account.birth_place.lon, tz: account.birth_place.tz });
     setPush(await pushEnabled().catch(() => false));
@@ -44,7 +45,7 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
   const text = (k: keyof Details, l: string, max: number, rows = 1) => <label className="field"><span>{l}</span>{rows > 1 ? <textarea maxLength={max} rows={rows} value={(d[k] as string) ?? ''} onChange={e => set({ [k]: e.target.value })} /> : <input maxLength={max} value={(d[k] as string) ?? ''} onChange={e => set({ [k]: e.target.value })} />}</label>;
   return (
     <form className="mat-editor" onSubmit={e => { e.preventDefault(); void act(async () => {
-      await memberAPI('/api/matrimony/me', 'PUT', { active, consents: { ...consents, horoscope }, details: cleanBiodata(d), photo_ids: consents.photos ? photos.filter(p => p.published).map(p => p.id) : [] });
+      await memberAPI('/api/matrimony/me', 'PUT', { active, consents: { ...consents, horoscope }, details: cleanBiodata(d), photo_visibility: photoVisibility, contact_rules: rules, photo_ids: consents.photos ? photos.filter(p => p.published).map(p => p.id) : [] });
       setMsg(active ? (me?.hidden ? 'Saved; the profile is still hidden by moderation.' : 'Profile saved and discoverable.') : 'Saved privately. Discovery is paused.'); onSaved(); await load();
     }); }}>
       <section className="card mat-progress" aria-label={t('Profile completeness')}>
@@ -89,7 +90,16 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
         <label className="field field-wide"><span>Social profile links (optional, one per line)</span><textarea rows={2} value={(d.social_links || []).join('\n')} onChange={e => set({ social_links: e.target.value.split('\n') })} placeholder="https://…" /></label>
       </div></section>
 
-      <section className="card"><PhotoEditor photos={photos} onChange={setPhotos} /></section>
+      <section className="card"><PhotoEditor photos={photos} onChange={setPhotos} />
+        <label className="field"><span>Who sees your photos clearly</span><select value={photoVisibility} onChange={e => setPhotoVisibility(e.target.value as typeof photoVisibility)}>
+          <option value="all">Everyone eligible to see my profile</option><option value="liked">Only people I have liked</option><option value="matched">Only my matches</option></select></label>
+        <p className="muted small">Everyone else sees a blurred version. Photos are never shown outside matrimony, and a matching photo on another account is flagged to moderators.</p>
+      </section>
+      <section className="card"><h3>Who can send me interests</h3>
+        <p className="muted small">Members your age preferences exclude never see you. You can narrow it further:</p>
+        <label className="consent"><input type="checkbox" checked={!!rules.verified_only} onChange={e => setRules(r => ({ ...r, verified_only: e.target.checked }))} /> <span>Only verified members (photo reviewed or phone confirmed)</span></label>
+        <label className="consent"><input type="checkbox" checked={!!rules.horoscope_only} onChange={e => setRules(r => ({ ...r, horoscope_only: e.target.checked }))} /> <span>Only members who share horoscope matching</span></label>
+      </section>
 
       <section className="card mat-horoscope"><h3>Horoscope matching</h3>
         <p>When you and another member both turn this on, each of you sees your guna score (out of 36), Moon sign, nakshatra, Mangal dosha and root-number planet on the other's card, and can open the full kundali comparison with Ask Astrisk. <b>Your birth date, time and place are never shown</b> to anyone.</p>

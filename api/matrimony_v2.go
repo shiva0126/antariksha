@@ -272,24 +272,29 @@ func (s *Server) compareMembers(viewer, them string, vb, tb memberBirth, vKind, 
 // ---- discovery ---------------------------------------------------------------
 
 type candidate struct {
-	ID         string            `json:"id"`
-	Handle     string            `json:"handle"`
-	Details    matrimonyDetails  `json:"details"`
-	Avatar     string            `json:"avatar"`
-	Accent     string            `json:"accent"`
-	Age        int               `json:"age"`
-	Photos     []json.RawMessage `json:"photos"`
-	Shared     []string          `json:"shared_interests"`
-	Verified   bool              `json:"verified"`
-	Saved      string            `json:"saved"`    // "", saved, skipped
-	Interest   string            `json:"interest"` // "", sent, received, accepted, declined
-	Horoscope  *horoscopeMatch   `json:"horoscope"`
-	HoroReason string            `json:"horoscope_note,omitempty"`
-	Reasons    []string          `json:"reasons"`
-	Updated    time.Time         `json:"updated_at"`
-	score      float64
-	nonAstro   float64 // the score without the horoscope, for daily picks
-	pickSource string
+	ID       string            `json:"id"`
+	Handle   string            `json:"handle"`
+	Details  matrimonyDetails  `json:"details"`
+	Avatar   string            `json:"avatar"`
+	Accent   string            `json:"accent"`
+	Age      int               `json:"age"`
+	Photos   []json.RawMessage `json:"photos"`
+	Shared   []string          `json:"shared_interests"`
+	Verified bool              `json:"verified"`
+	// PhoneVerified: the member confirmed a phone number by SMS code.
+	PhoneVerified bool `json:"phone_verified"`
+	// PhotosBlurred: the owner shows photos clearly only to people they
+	// liked or to matches; the viewer gets blurred copies.
+	PhotosBlurred bool            `json:"photos_blurred"`
+	Saved         string          `json:"saved"`    // "", saved, skipped
+	Interest      string          `json:"interest"` // "", sent, received, accepted, declined
+	Horoscope     *horoscopeMatch `json:"horoscope"`
+	HoroReason    string          `json:"horoscope_note,omitempty"`
+	Reasons       []string        `json:"reasons"`
+	Updated       time.Time       `json:"updated_at"`
+	score         float64
+	nonAstro      float64 // the score without the horoscope, for daily picks
+	pickSource    string
 }
 
 type discoverFilters struct {
@@ -393,7 +398,8 @@ func (s *Server) loadCandidates(ctx context.Context, owner, viewer string) (all 
  COALESCE((SELECT kind FROM matrimony_saved sv WHERE sv.owner=$1 AND sv.target=a.id),''),
  COALESCE((SELECT CASE WHEN i.status='accepted' THEN 'accepted' WHEN i.status='declined' THEN 'declined' WHEN i.status='expired' OR i.expires_at<=now() THEN CASE WHEN i.sender=$1 THEN 'expired' ELSE '' END WHEN i.sender=$1 THEN 'sent' ELSE 'received' END FROM matrimony_interests i WHERE (i.sender=$1 AND i.recipient=a.id) OR (i.sender=a.id AND i.recipient=$1) ORDER BY (i.status='accepted') DESC, i.created_at DESC LIMIT 1),''),
  COALESCE(to_char(a.birth_date,'YYYY-MM-DD'),''),COALESCE(to_char(a.birth_time,'HH24:MI'),''),a.birth_time_accuracy,a.birth_place,
- EXISTS(SELECT 1 FROM matrimony_consents k WHERE k.account_id=a.id AND k.purpose='community_details' AND k.withdrawn_at IS NULL)
+ EXISTS(SELECT 1 FROM matrimony_consents k WHERE k.account_id=a.id AND k.purpose='community_details' AND k.withdrawn_at IS NULL),
+ EXISTS(SELECT 1 FROM member_phone ph WHERE ph.account_id=a.id AND ph.verified), NOT matrimony_photo_clear(a.id,$1)
  FROM matrimony_profiles p JOIN member_accounts a ON a.id=p.account_id JOIN member_settings c ON c.account_id=a.id
  JOIN member_settings me ON me.account_id=$1 JOIN matrimony_profiles mine ON mine.account_id=$1
  WHERE matrimony_visible(a.id,$1) AND a.id<>$2 AND NOT member_blocked(a.id,$2)
@@ -408,7 +414,7 @@ func (s *Server) loadCandidates(ctx context.Context, owner, viewer string) (all 
 		var details, photos, place []byte
 		var theirHoro, communityShown bool
 		var b memberBirth
-		if err = rows.Scan(&c.ID, &c.Handle, &details, &c.Avatar, &c.Accent, &c.Age, &photos, &c.Shared, &c.Verified, &theirHoro, &c.Updated, &c.Saved, &c.Interest, &b.Date, &b.Time, &b.TimeAccuracy, &place, &communityShown); err != nil {
+		if err = rows.Scan(&c.ID, &c.Handle, &details, &c.Avatar, &c.Accent, &c.Age, &photos, &c.Shared, &c.Verified, &theirHoro, &c.Updated, &c.Saved, &c.Interest, &b.Date, &b.Time, &b.TimeAccuracy, &place, &communityShown, &c.PhoneVerified, &c.PhotosBlurred); err != nil {
 			return nil, myHoro, false, err
 		}
 		_ = json.Unmarshal(details, &c.Details)
