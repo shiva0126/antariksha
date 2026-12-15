@@ -201,3 +201,21 @@ without Saturn's date.
   on other charts (seed 8888), each target passing its checks; the training
   pack and the Colab notebook include them, and the notebook scores the
   prediction test set with the same grader.
+
+## Local training result (15 December 2026)
+
+Qwen3-0.6B with LoRA, trained on this laptop's CPU (2 threads, 4 GB cap) for
+45 steps of the predict stage (`scripts/train-local.sh`), scored on 24 items
+of the prediction test set with the same server settings (no thinking):
+
+| | Score | Per answer |
+|---|---|---|
+| Untrained Qwen3-0.6B | 1.4% | — |
+| Trained (`.runtime/llm/astrisk-0.6b-Q8_0.gguf`) | **59.7%** | 23 s |
+
+By kind: dasha 71%, Sade Sati 100%, refusing to predict death 100%, year
+chart 100%, career windows 100%, guna/Rajju/Vedha 67%, Jupiter sign change
+50%, Mangal dosha 33%, Saturn sign change 0% (date, sign and house all
+missed). Not used on the site: the app's own answers score 100% on the same
+checks. Next: more Saturn and Mangal examples, more steps (a GPU or the
+Colab notebook), then re-score.
