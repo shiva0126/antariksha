@@ -277,6 +277,7 @@ const dailyInterestLimit = 20
 func (s *Server) matrimonyInterests(w http.ResponseWriter, r *http.Request, id string) {
 	s.memberRows(w, r, `SELECT a.id,a.handle,COALESCE(p.details->>'display_name','') display_name,c.avatar,c.accent,i.sender=$1 outgoing,i.status,i.note,i.created_at,i.expires_at,
  (SELECT count(*) FROM member_messages m WHERE m.sender=a.id AND m.recipient=$1 AND m.read_at IS NULL) unread,
+ i.responded_at,(SELECT f.rating FROM matrimony_feedback f WHERE f.account_id=$1 AND f.peer=a.id) feedback,
  (SELECT max(m.created_at) FROM member_messages m WHERE (m.sender=$1 AND m.recipient=a.id) OR (m.sender=a.id AND m.recipient=$1)) last_message
  FROM matrimony_interests i JOIN member_accounts a ON a.id=CASE WHEN i.sender=$1 THEN i.recipient ELSE i.sender END
  LEFT JOIN matrimony_profiles p ON p.account_id=a.id LEFT JOIN member_settings c ON c.account_id=a.id

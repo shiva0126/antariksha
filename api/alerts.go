@@ -35,6 +35,7 @@ func (s *Server) RunAlerts(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	var lastTransit, lastHousekeeping time.Time
+	var lastPicks string
 	for {
 		// Slow sign changes for opted-in members, checked every six hours a
 		// week ahead; each member gets each event once.
@@ -45,6 +46,16 @@ func (s *Server) RunAlerts(ctx context.Context) {
 				lastTransit = time.Now()
 				if n > 0 {
 					s.logger.Info("transit alerts queued", "count", n)
+				}
+			}
+		}
+		if day := time.Now().In(istZone); day.Format("2006-01-02") != lastPicks && day.Hour()*60+day.Minute() >= 7*60+30 {
+			if n, err := s.queueDailyPicks(ctx); err != nil {
+				s.logger.Error("daily picks", "error", err)
+			} else {
+				lastPicks = day.Format("2006-01-02")
+				if n > 0 {
+					s.logger.Info("daily picks queued", "members", n)
 				}
 			}
 		}
@@ -80,9 +91,13 @@ func alertText(kind, from, subject string) string {
 	case "transit":
 		return transitAlertText(subject)
 	case "interest":
-		return from + " is interested in your matrimony profile"
+		return from + " likes your matrimony profile"
 	case "accepted":
-		return from + " accepted your interest — you can now chat"
+		return "It's a match: " + from + " likes you too — you can now chat"
+	case "picks":
+		return "Your matrimony picks for today are ready"
+	case "report":
+		return "Urgent matrimony report: please review it within 2 hours"
 	case "message":
 		return "New message from " + from
 	case "family":
@@ -97,8 +112,17 @@ func alertPage(kind string) string {
 	if kind == "family" || kind == "follow" {
 		return "#community"
 	}
-	if kind == "transit" {
+	switch kind {
+	case "transit":
 		return "#kundali/dasha"
+	case "picks":
+		return "#matrimony/picks"
+	case "interest":
+		return "#matrimony/likes"
+	case "accepted", "message":
+		return "#matrimony/interests"
+	case "report":
+		return "#admin"
 	}
 	return "#matrimony"
 }

@@ -66,6 +66,8 @@ func (s *Server) matrimonyDatingRoutes() {
 	s.memberRoute("GET /api/matrimony/likes", s.matrimonyLikes)
 	s.memberRoute("GET /api/matrimony/picks", s.matrimonyPicks)
 	s.mux.HandleFunc("GET /api/grievance", s.grievanceContact)
+	s.memberRoute("PUT /api/matrimony/feedback", s.matrimonyFeedback)
+	s.memberRoute("GET /api/admin/matrimony-stats", s.matrimonyStats)
 }
 
 func (s *Server) matrimonyConsents(w http.ResponseWriter, r *http.Request, id string) {
@@ -441,18 +443,21 @@ func (s *Server) reportMatrimony(w http.ResponseWriter, r *http.Request, id stri
 	// Anyone you can see, or were ever in contact with (also after an unmatch
 	// or a block), can be reported.
 	var reported string
+	var reportID int64
 	err := s.membersDB().QueryRow(r.Context(), `INSERT INTO matrimony_reports(reporter,subject,reason,category,due_at,auto_hidden)
  SELECT $1,$2,$3,$4,now()+$5::interval,$6 WHERE $2<>$1 AND (matrimony_visible($2,$1)
    OR EXISTS(SELECT 1 FROM matrimony_interests WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1))
    OR EXISTS(SELECT 1 FROM member_messages WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)))
    AND NOT EXISTS(SELECT 1 FROM matrimony_reports WHERE reporter=$1 AND subject=$2 AND status='open')
- RETURNING subject`, id, subject, in.Reason, in.Category, due, urgentReport[in.Category]).Scan(&reported)
+ RETURNING subject,id`, id, subject, in.Reason, in.Category, due, urgentReport[in.Category]).Scan(&reported, &reportID)
 	if err != nil {
 		problem(w, 404, fmt.Errorf("item unavailable or permission denied"))
 		return
 	}
 	if urgentReport[in.Category] {
 		_, _ = s.membersDB().Exec(r.Context(), `UPDATE matrimony_profiles SET hidden=true WHERE account_id=$1`, reported)
+		// Every moderator is alerted at once (email and phone).
+		_, _ = s.membersDB().Exec(r.Context(), `INSERT INTO member_notifications(recipient,actor,kind,subject) SELECT id,id,'report',$1 FROM member_accounts WHERE role IN ('moderator','superadmin') AND NOT suspended ON CONFLICT DO NOTHING`, fmt.Sprint(reportID))
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "respond_within": due, "hidden_pending_review": urgentReport[in.Category]})
 }
@@ -474,4 +479,77 @@ func envOr(k, d string) string {
 		return v
 	}
 	return d
+}
+
+// queueDailyPicks prepares today's picks for every published profile and
+// tells each member with at least one pick (email and phone, by their alert
+// settings). It returns how many members were told.
+func (s *Server) queueDailyPicks(ctx context.Context) (int, error) {
+	rows, err := s.membersDB().Query(ctx, `SELECT p.account_id FROM matrimony_profiles p JOIN member_settings c ON c.account_id=p.account_id
+ WHERE p.active AND NOT p.hidden AND c.community AND c.birth_date <= CURRENT_DATE - make_interval(years => $1)`, matrimonyMinAge)
+	if err != nil {
+		return 0, err
+	}
+	var owners []string
+	for rows.Next() {
+		var o string
+		if rows.Scan(&o) == nil {
+			owners = append(owners, o)
+		}
+	}
+	rows.Close()
+	day := time.Now().In(istZone).Format("2006-01-02")
+	told := 0
+	for _, o := range owners {
+		if err := s.ensurePicks(ctx, o); err != nil {
+			s.logger.Error("daily picks", "owner", o, "error", err)
+			continue
+		}
+		tag, err := s.membersDB().Exec(ctx, `INSERT INTO member_notifications(recipient,actor,kind,subject)
+ SELECT $1,$1,'picks',$2 WHERE EXISTS(SELECT 1 FROM matrimony_daily_picks WHERE owner=$1 AND day=$2::date) ON CONFLICT DO NOTHING`, o, day)
+		if err == nil {
+			told += int(tag.RowsAffected())
+		}
+	}
+	return told, nil
+}
+
+// matrimonyFeedback records, privately, how a match is going.
+func (s *Server) matrimonyFeedback(w http.ResponseWriter, r *http.Request, id string) {
+	var in struct {
+		Peer   string `json:"peer"`
+		Rating string `json:"rating"`
+	}
+	if !memberInput(w, r, &in) {
+		return
+	}
+	if in.Rating != "going_well" && in.Rating != "talking" && in.Rating != "not_right" {
+		problem(w, 400, fmt.Errorf("rating must be going_well, talking or not_right"))
+		return
+	}
+	s.memberExec(w, r, `INSERT INTO matrimony_feedback(account_id,peer,rating) SELECT $1,$2,$3
+ WHERE EXISTS(SELECT 1 FROM matrimony_interests WHERE status IN ('accepted','declined') AND ((sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)))
+ ON CONFLICT(account_id,peer) DO UPDATE SET rating=$3,created_at=now()`, id, in.Peer, in.Rating)
+}
+
+// matrimonyStats is how matrimony is doing over the last 30 days, judged by
+// mutual conversations, for moderators and superadmins.
+func (s *Server) matrimonyStats(w http.ResponseWriter, r *http.Request, id string) {
+	if !s.isModerator(r, id) {
+		problem(w, 403, fmt.Errorf("moderator access required"))
+		return
+	}
+	s.memberRows(w, r, `SELECT
+ (SELECT count(*) FROM matrimony_profiles WHERE active AND NOT hidden) published_profiles,
+ (SELECT count(*) FROM matrimony_interests WHERE created_at > now()-interval '30 days') likes,
+ (SELECT count(*) FROM matrimony_interests WHERE status='accepted' AND COALESCE(responded_at,created_at) > now()-interval '30 days') matches,
+ (SELECT count(*) FROM matrimony_interests i WHERE i.status='accepted' AND COALESCE(i.responded_at,i.created_at) > now()-interval '30 days'
+   AND EXISTS(SELECT 1 FROM member_messages m WHERE m.sender=i.sender AND m.recipient=i.recipient)
+   AND EXISTS(SELECT 1 FROM member_messages m WHERE m.sender=i.recipient AND m.recipient=i.sender)) conversations,
+ (SELECT count(DISTINCT owner) FROM matrimony_daily_picks WHERE day > CURRENT_DATE - 30) members_with_picks,
+ (SELECT count(*) FROM matrimony_feedback WHERE rating='going_well' AND created_at > now()-interval '30 days') going_well,
+ (SELECT count(*) FROM matrimony_feedback WHERE rating='talking' AND created_at > now()-interval '30 days') still_talking,
+ (SELECT count(*) FROM matrimony_feedback WHERE rating='not_right' AND created_at > now()-interval '30 days') not_right,
+ (SELECT count(*) FROM matrimony_reports WHERE status='open') open_reports,
+ (SELECT count(*) FROM matrimony_reports WHERE status='open' AND due_at < now()) overdue_reports`)
 }

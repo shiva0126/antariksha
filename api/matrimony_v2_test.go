@@ -220,7 +220,7 @@ func TestMatrimonyV2Journey(t *testing.T) {
 	if len(mail.sent) != 1 || !strings.HasPrefix(mail.sent[0], bride.handle+"@example.com|Astrisk: New message from Rohan") || strings.Contains(mail.sent[0], "Hello!") {
 		t.Fatalf("email alerts: %q", mail.sent)
 	}
-	if len(pushed) != 1 || !strings.Contains(pushed[0], "accepted your interest") {
+	if len(pushed) != 1 || !strings.Contains(pushed[0], "likes you too") {
 		t.Fatalf("push alerts: %q", pushed)
 	}
 	if n, _ = s.deliverAlerts(context.Background()); n != 0 {
