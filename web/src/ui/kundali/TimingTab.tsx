@@ -16,7 +16,7 @@ function Area({ a }: { a: AreaForecast }) {
       <div className="forecast-area-head">
         <Chip tone={toneChip[a.tone]}>{toneWord[a.tone]}</Chip>
         <b>{cap(a.area.name)}</b>
-        <span className="muted small">{a.confidence} agreement</span>
+        <span className="muted small" title="How many of the factors (periods, transits, strength) point the same way">{a.confidence} signal</span>
       </div>
       <details>
         <summary>Why</summary>
@@ -201,7 +201,7 @@ export function TimingTab({ birth }: { birth: ChartInput }) {
       {own && data.past_periods && <LookingBack periods={data.past_periods} />}
       <Card title="Sign changes, exact passes and eclipses" sub="The slow planets and the eclipses of the next two years, including when they cross your natal Moon, Sun and rising degree">
         <ul className="timing-events">
-          {(allEvents ? events : events.slice(0, 10)).map(e => (
+          {(allEvents ? events : events.slice(0, 5)).map(e => (
             <li key={e.graha + e.kind + e.at}>
               <span className="timing-date">{day(e.at)}</span>
               <span>
@@ -212,7 +212,7 @@ export function TimingTab({ birth }: { birth: ChartInput }) {
             </li>
           ))}
         </ul>
-        {events.length > 10 && <Button variant="ghost" size="sm" onClick={() => setAllEvents(v => !v)}>{allEvents ? 'Show fewer' : `Show all ${events.length}`}</Button>}
+        {events.length > 5 && <Button variant="ghost" size="sm" onClick={() => setAllEvents(v => !v)}>{allEvents ? 'Show fewer' : `Show all ${events.length}`}</Button>}
         <p className="muted small">{data.notes.nodes}</p>
       </Card>
     </div>

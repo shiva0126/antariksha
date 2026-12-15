@@ -44,3 +44,8 @@
 .library-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .library-plain { margin: 0; }
 .library-verse { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--c-accent-line); color: var(--c-text-soft); font-style: italic; white-space: pre-line; max-width: 70ch; }
+.today-verdict h2 { font-size: var(--fs-24, 24px); line-height: 1.3; margin: 4px 0 8px; text-wrap: balance; }
+.today-verdict--good { border-left: 4px solid var(--c-success); }
+.today-verdict--mixed { border-left: 4px solid var(--c-accent); }
+.today-verdict--quiet { border-left: 4px solid var(--c-warning); }
+.today-why > summary, .today-planets > summary { cursor: pointer; padding: 10px 0; font-weight: 500; }

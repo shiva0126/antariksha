@@ -7,6 +7,16 @@ import { useMonthName, useNames, useT } from '../../i18n';
 import { FestivalChips } from '../panchang/DayDetails';
 import { TransitNow } from './TransitNow';
 
+/** One plain sentence for the day from tara bala (the Moon's star counted
+ *  from the birth star) and chandra bala (its sign counted from the natal
+ *  Moon), the two classical checks for a day. */
+function dayVerdict(tara: boolean, chandra: boolean): [string, string] {
+  if (tara && chandra) return ['good', 'A good day to start new things and make plans.'];
+  if (tara) return ['mixed', 'A fair day: good for new starts, but go gently with big decisions.'];
+  if (chandra) return ['mixed', 'A steady day: good for routine and work already under way; keep new beginnings for another day.'];
+  return ['quiet', 'A quiet day: keep to routine and, if you can, avoid starting important things.'];
+}
+
 const ord = (n: number) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 export function TodayTab({ birth }: { birth: ChartInput }) {
@@ -21,8 +31,16 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
   if (error) return <p role="alert" className="form-error">{error}</p>;
   if (!data) return <div className="card loading-card">Reading today's sky…</div>;
   const p = data.panchang, d = data.dasha;
+  const [tone, verdict] = dayVerdict(data.tara_bala.favourable, data.chandra_bala.favourable);
   return (
     <div className="today">
+      <article className={'card today-verdict today-verdict--' + tone}>
+        <p className="kicker">{t('Today')} · {longDate(p.date)}</p>
+        <h2>{verdict}</h2>
+        {data.sade_sati.active && <p>Saturn's 7½-year Sade Sati is running: a time for patience and steady effort.</p>}
+        <p className="muted small">You are in {grahaEnglish(d.maha ?? '')}'s main period, with {grahaEnglish(d.antara ?? '')}'s sub-period until {longDate(d.to)}. <a href="#kundali/dasha">Timing for the coming months →</a></p>
+      </article>
+      <details className="today-why"><summary>Why: the Moon today, read from your birth star and Moon sign</summary>
       <div className="grid-3">
         <article className="card">
           <p className="kicker">{t('Today')} · {longDate(p.date)}</p>
@@ -42,6 +60,7 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
           <p>The Moon transits {n(data.chandra_bala.moon_sign)}, which is {data.chandra_bala.favourable ? 'supportive' : 'less supportive'} for your mind and plans today.</p>
         </article>
       </div>
+      </details>
       <div className="grid-2">
         <article className="card">
           <h3>Running periods</h3>
@@ -59,7 +78,7 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
         </article>
       </div>
       <TransitNow birth={birth} />
-      <div className="card table-card">
+      <details className="card table-card today-planets"><summary>Planets now (gochar): details</summary>
         <p className="muted table-caption">Planets now (gochar), counted from your natal Lagna and Moon</p>
         <div className="table-scroll">
           <table className="planet-table">
@@ -71,7 +90,7 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
             ))}</tbody>
           </table>
         </div>
-      </div>
+      </details>
     </div>
   );
 }
