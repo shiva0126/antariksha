@@ -87,6 +87,7 @@ export interface TodayResponse {
   chandra_bala: { house: number; favourable: boolean; moon_sign: string };
   sade_sati: { active: boolean; phase: number };
   dasha: DashaPeriod; upcoming: { date: string; festivals: string[] }[];
+  week?: { date: string; tara: string; tara_number: number; tara_good: boolean; chandra_house: number; chandra_good: boolean; moon_nakshatra: string }[];
 }
 
 export interface PlaceHit { name: string; region: string; country: string; lat: number; lon: number; tz: string; population: number }

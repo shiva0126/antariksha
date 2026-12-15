@@ -345,11 +345,14 @@ func (s *Server) deleteMember(w http.ResponseWriter, r *http.Request) {
 		problem(w, 409, fmt.Errorf("superadmin accounts must be transferred by the server operator before deletion"))
 		return
 	}
+	var email string
+	_ = s.membersDB().QueryRow(r.Context(), `SELECT COALESCE(email,'') FROM member_accounts WHERE id=$1 AND email_verified_at IS NOT NULL`, id).Scan(&email)
 	tag, err := s.cache.(PostgresCache).Pool.Exec(r.Context(), `WITH removed_chats AS (DELETE FROM chat_sessions WHERE id IN (SELECT session_id FROM chat_owners WHERE account_id=$1)) DELETE FROM member_accounts WHERE id=$1`, id)
 	if err != nil || tag.RowsAffected() != 1 {
 		problem(w, 500, fmt.Errorf("deletion failed"))
 		return
 	}
+	s.confirmDeletion(email)
 	s.logoutMember(w, r)
 }
 

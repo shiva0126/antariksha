@@ -127,6 +127,7 @@ func (s *Server) exportMember(w http.ResponseWriter, r *http.Request, id string)
  COALESCE((SELECT json_agg(json_build_object('to',i.recipient,'from',i.sender,'status',i.status,'note',CASE WHEN i.sender=a.id THEN i.note END,'created_at',i.created_at)) FROM matrimony_interests i WHERE i.sender=a.id OR i.recipient=a.id),'[]') matrimony_interests,
  COALESCE((SELECT json_agg(json_build_object('subject',r.subject,'category',r.category,'reason',r.reason,'status',r.status,'created_at',r.created_at)) FROM matrimony_reports r WHERE r.reporter=a.id),'[]') reports_made,
  COALESCE((SELECT json_agg(json_build_object('event',l.event,'ip',l.ip,'created_at',l.created_at)) FROM member_ip_log l WHERE l.account_id=a.id),'[]') account_ip_records,
+ (SELECT to_jsonb(n)-'account_id' FROM member_nominees n WHERE n.account_id=a.id) nominee,
  (SELECT to_jsonb(s)-'account_id' FROM member_settings s WHERE s.account_id=a.id) settings,
  COALESCE((SELECT json_agg(json_build_object('id',p.id,'caption',p.caption,'audience',p.audience,'created_at',p.created_at)) FROM community_posts p WHERE p.owner=a.id),'[]') posts,
  COALESCE((SELECT json_agg(json_build_object('id',c.id,'body',c.body,'post_id',c.post_id)) FROM community_comments c WHERE c.owner=a.id),'[]') comments,

@@ -95,7 +95,15 @@ export function Interests({ open }: { open?: string }) {
       </section>
       <section className="card"><h3>Matches <span className="count">{connected.length}</span></h3>
         {connected.length === 0 ? <p className="muted">When you both like each other it's a match, and you can chat here.</p> :
-          <ul className="mat-list">{connected.map(i => row(i, <button className="primary" onClick={() => setPeer(i)}>{t('Open chat')}</button>))}</ul>}
+          <ul className="mat-list">{connected.map(i => row(i, <>
+            <button className="primary" onClick={() => setPeer(i)}>{t('Open chat')}</button>
+            {!i.feedback && i.responded_at && Date.now() - Date.parse(i.responded_at) > 7 * 86400_000 && <span className="mat-feedback" role="group" aria-label={`How is it going with ${displayName(i)}?`}>
+              <span className="muted small">How is it going?</span>
+              {([['going_well', 'Going well'], ['talking', 'Still talking'], ['not_right', 'Not right']] as const).map(([k, l]) =>
+                <button key={k} className="ghost small" onClick={() => void memberAPI('/api/matrimony/feedback', 'PUT', { peer: i.id, rating: k }).then(load).catch(e => setError(e.message))}>{l}</button>)}
+            </span>}
+          </>))}</ul>}
+        <p className="muted small">Your answer is private. It only helps us improve the daily picks.</p>
       </section>
       {peer && <Conversation key={peer.id} peer={peer} onClose={() => setPeer(undefined)} onChanged={() => void load()} />}
       <section className="card"><h3>{t('Sent')} <span className="count">{sent.length}</span></h3>

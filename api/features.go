@@ -455,9 +455,28 @@ func (s *Server) today(w http.ResponseWriter, r *http.Request) {
 			upcoming = append(upcoming, map[string]any{"date": d.Date, "festivals": d.Festivals})
 		}
 	}
+	// The coming week, read the same way at 9 am each day: the Moon's star
+	// from the birth star (tara bala) and its sign from the natal Moon
+	// (chandra bala).
+	week := []map[string]any{}
+	for i := 1; i <= 7; i++ {
+		d := now.AddDate(0, 0, i)
+		c, err := s.engine.BirthChart(engine.ChartInput{Date: d.Format("2006-01-02"), Time: "09:00", Lat: in.Lat, Lon: in.Lon, TZ: in.TZ})
+		if err != nil {
+			break
+		}
+		for _, g := range c.Grahas {
+			if g.ID == "moon" {
+				wn, wname, wgood := engine.TaraBala(engine.NakshatraIndex(natalMoon.Nakshatra), engine.NakshatraIndex(g.Nakshatra))
+				wh, wch := engine.ChandraBala(engine.RashiIndex(natalMoon.Rashi), engine.RashiIndex(g.Rashi))
+				week = append(week, map[string]any{"date": d.Format("2006-01-02"), "tara": wname, "tara_number": wn, "tara_good": wgood, "chandra_house": wh, "chandra_good": wch, "moon_nakshatra": g.Nakshatra})
+			}
+		}
+	}
 	facts, _ := engine.Facts(natal, now)
 	writeJSON(w, 200, map[string]any{
-		"now": now.Format(time.RFC3339), "panchang": day, "transits": ts,
+		"week": week,
+		"now":  now.Format(time.RFC3339), "panchang": day, "transits": ts,
 		"tara_bala":    map[string]any{"number": tn, "name": tname, "favourable": tgood, "moon_nakshatra": skyMoon.Nakshatra},
 		"chandra_bala": map[string]any{"house": ch, "favourable": cgood, "moon_sign": skyMoon.Rashi},
 		"sade_sati":    map[string]any{"active": sade, "phase": phase},

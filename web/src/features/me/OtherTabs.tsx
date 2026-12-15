@@ -163,8 +163,30 @@ export function PrivacyTab() {
           }}>Delete my account</Button>
         </details>
       </Card>
+      <NomineeCard />
       <PrivacyPage embedded />
     </div>
+  );
+}
+
+/** A nominee may exercise your data rights if you die or cannot act yourself
+ *  (Digital Personal Data Protection Act 2023, s.14). */
+function NomineeCard() {
+  const { toast } = useFeedback();
+  const [n, setN] = useState({ name: '', email: '', relation: '' }), [saved, setSaved] = useState(false), [busy, setBusy] = useState(false);
+  useEffect(() => { api<{ name: string; email: string; relation: string }[]>('/api/me/nominee').then(r => { if (r[0]) { setN(r[0]); setSaved(true); } }).catch(() => undefined); }, []);
+  const save = (method: 'PUT' | 'DELETE') => { setBusy(true); api('/api/me/nominee', method, method === 'PUT' ? n : undefined).then(() => { setSaved(method === 'PUT'); if (method === 'DELETE') setN({ name: '', email: '', relation: '' }); toast(method === 'PUT' ? 'Nominee saved.' : 'Nominee removed.', 'success'); }).catch(e => toast(e.message, 'danger')).finally(() => setBusy(false)); };
+  return (
+    <Card title="Nominee" sub="Someone who may ask us to access, correct or erase your data if you die or cannot act yourself (DPDP Act 2023, section 14). They are not told unless they contact us.">
+      <form className="ds-stack" onSubmit={e => { e.preventDefault(); save('PUT'); }}>
+        <div className="ds-row">
+          <label className="field"><span>Name</span><input required maxLength={100} value={n.name} onChange={e => setN({ ...n, name: e.target.value })} /></label>
+          <label className="field"><span>Email</span><input required type="email" maxLength={254} value={n.email} onChange={e => setN({ ...n, email: e.target.value })} /></label>
+          <label className="field"><span>Relation (optional)</span><input maxLength={60} value={n.relation} onChange={e => setN({ ...n, relation: e.target.value })} placeholder="e.g. sister" /></label>
+        </div>
+        <div className="ds-row"><Button type="submit" busy={busy}>{saved ? 'Update nominee' : 'Save nominee'}</Button>{saved && <Button variant="ghost" onClick={() => save('DELETE')}>Remove nominee</Button>}</div>
+      </form>
+    </Card>
   );
 }
 

@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {memberAPI} from './community/shared';
 import {Moderation} from './community/Settings';
 import {MatrimonyModeration,VerificationQueue} from './community/MatrimonyModeration';
+import {MatrimonyStats} from './community/MatrimonyStats';
 import {PageHeader,Tabs} from '../ds';
 import {ReadingLibrary} from './common/ReadingLibrary';
 import './admin.css';
@@ -19,10 +20,10 @@ export function AdminPage(){
  return <div className="page admin-page"><PageHeader kicker="Astrisk administration" title="Superadmin" description="Manage members, review reports and check the reading library."/>
  {error&&<p role="alert">{error}</p>}{summary&&<>
  <div className="grid-3"><article className="card"><h2>{summary.users} users</h2><p>{summary.suspended} suspended · {summary.active_sessions} active sessions</p></article><article className="card"><h2>{summary.moderators} moderators</h2><p>{summary.superadmins} superadmin accounts</p></article><article className="card"><h2>{summary.open_post_reports+summary.open_profile_reports} open reports</h2><p>{summary.open_post_reports} post reports · {summary.open_profile_reports} profile reports</p></article></div>
- <Tabs label="Administration sections" active={tab} onSelect={setTab} items={['Users','Operations','Security','Moderation','Photo verification','Reading library','Action log'].map(t=>({id:t,label:t}))}/>
+ <Tabs label="Administration sections" active={tab} onSelect={setTab} items={['Users','Operations','Security','Moderation','Matrimony','Photo verification','Reading library','Action log'].map(t=>({id:t,label:t}))}/>
  {tab==='Operations'&&<Operations/>}
  {tab==='Security'&&<AdminAuthenticator/>}
- {tab==='Users'&&<Users changed={refresh}/>}{tab==='Moderation'&&<><Moderation/><MatrimonyModeration/></>}{tab==='Photo verification'&&<VerificationQueue/>}{tab==='Reading library'&&<ReadingLibrary/>}{tab==='Action log'&&<ActionLog/>}
+ {tab==='Users'&&<Users changed={refresh}/>}{tab==='Moderation'&&<><Moderation/><MatrimonyModeration/></>}{tab==='Matrimony'&&<MatrimonyStats/>}{tab==='Photo verification'&&<VerificationQueue/>}{tab==='Reading library'&&<ReadingLibrary/>}{tab==='Action log'&&<ActionLog/>}
  </>}</div>;
 }
 

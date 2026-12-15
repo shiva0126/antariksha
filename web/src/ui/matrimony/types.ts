@@ -24,7 +24,7 @@ export type DiscoverResponse = { items: Candidate[]; total: number; page: number
 
 export type Interest = {
   id: string; handle: string; display_name: string; avatar: string; accent: string; outgoing: boolean;
-  status: 'pending' | 'accepted' | 'declined' | 'expired'; note: string; created_at: string; expires_at?: string; last_message?: string; unread?: number;
+  status: 'pending' | 'accepted' | 'declined' | 'expired'; note: string; created_at: string; expires_at?: string; last_message?: string; unread?: number; responded_at?: string; feedback?: 'going_well' | 'talking' | 'not_right' | null;
 };
 
 export type Pick = Candidate & { source: 'compatibility' | 'beyond_horoscope' | 'family' };

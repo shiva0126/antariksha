@@ -24,6 +24,11 @@ PG="$HOME/panchang/.runtime/pgdist/usr/lib/postgresql/16/bin/psql"
 if [[ -x "$PG" ]] && ! "$PG" -h "$HOME/panchang/.runtime" -p 55432 -U panchang panchang -Atqc 'DO $$ BEGIN PERFORM 1; END $$' >/dev/null 2>&1; then
   alert "Database functions (plpgsql) are failing: messages and interests cannot be saved. See docs/operations.md."
 fi
+# Urgent matrimony reports must be acted on within 2 hours (IT Rules 2026).
+if [[ -x "$PG" ]]; then
+  overdue=$("$PG" -h "$HOME/panchang/.runtime" -p 55432 -U panchang panchang -Atqc "SELECT count(*) FROM matrimony_reports WHERE status='open' AND auto_hidden AND due_at < now()" 2>/dev/null || echo 0)
+  if [[ "${overdue:-0}" -gt 0 ]]; then alert "$overdue urgent matrimony report(s) are past the 2-hour deadline. Review them in Admin > Moderation."; fi
+fi
 if systemctl --user is-enabled --quiet astrisk-embedding.service && ! ok http://127.0.0.1:18091/healthz; then
   restart astrisk-embedding.service 20
   ok http://127.0.0.1:18091/healthz && alert "Embedding model was down and has been restarted." || alert "Embedding model is down; chat still works without library search."

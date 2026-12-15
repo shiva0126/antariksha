@@ -262,6 +262,18 @@ func TestMatrimonyDatingFlow(t *testing.T) {
 		t.Fatal("strict community filter kept a caste-no-bar profile")
 	}
 
+	// Private feedback on a match; stats are for moderators only.
+	check(request(groom3, "PUT", "/api/matrimony/feedback", map[string]string{"peer": bride2.id, "rating": "going_well"}), 200)
+	check(request(groom3, "PUT", "/api/matrimony/feedback", map[string]string{"peer": groom2.id, "rating": "going_well"}), 404)
+	check(request(groom3, "GET", "/api/admin/matrimony-stats", nil), 403)
+
+	// A nominee (DPDP s.14) is saved, validated and exported.
+	check(request(bride2, "PUT", "/api/me/nominee", map[string]string{"name": "Asha", "email": "asha@example.com", "relation": "sister"}), 200)
+	check(request(bride2, "PUT", "/api/me/nominee", map[string]string{"name": "", "email": "nope"}), 400)
+	if body := check(request(bride2, "GET", "/api/me/export", nil), 200); !strings.Contains(body, "asha@example.com") {
+		t.Fatal("nominee missing from the export")
+	}
+
 	// The grievance contact is public.
 	if body := check(request(member{}, "GET", "/api/grievance", nil), 200); !strings.Contains(body, "2 hours") {
 		t.Fatal(body)

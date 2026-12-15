@@ -1,20 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FeedbackProvider } from './ds';
 import { SettingsProvider } from './i18n';
 import { api } from './lib/api';
 import { useRoute, type Route } from './lib/router';
 import { Shell, type Me } from './features/shell/Shell';
-import { MePage } from './features/me/MePage';
-import { AdminSection } from './features/admin/AdminSection';
-import { PanchangSection } from './features/panchang/PanchangSection';
 import { KundaliPage } from './ui/kundali/KundaliPage';
-import { MatchPage } from './ui/match/MatchPage';
-import { CommunityPage } from './ui/community/CommunityPage';
-import { MatrimonyPage } from './ui/matrimony/MatrimonyPage';
-import { BiodataPrint } from './ui/matrimony/BiodataPrint';
 import { LoginPage } from './ui/LoginPage';
 import { EmailLinkGate } from './ui/EmailRecovery';
 import { ErrorBoundary } from './ui/common/ErrorBoundary';
+// Each section loads when first opened, so the first screen is small on mobile data.
+const BiodataPrint = lazy(() => import('./ui/matrimony/BiodataPrint').then(m => ({ default: m.BiodataPrint })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const MatrimonyPage = lazy(() => import('./ui/matrimony/MatrimonyPage').then(m => ({ default: m.MatrimonyPage })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const CommunityPage = lazy(() => import('./ui/community/CommunityPage').then(m => ({ default: m.CommunityPage })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const MatchPage = lazy(() => import('./ui/match/MatchPage').then(m => ({ default: m.MatchPage })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const PanchangSection = lazy(() => import('./features/panchang/PanchangSection').then(m => ({ default: m.PanchangSection })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const AdminSection = lazy(() => import('./features/admin/AdminSection').then(m => ({ default: m.AdminSection })));
+// Each section loads when first opened, so the first screen is small on mobile data.
+const MePage = lazy(() => import('./features/me/MePage').then(m => ({ default: m.MePage })));
 import { initializeAccountCharts, setProfileOwner } from './ui/common/profiles';
 
 function Page({ route, me }: { route: Route; me: Me }) {
@@ -39,7 +46,7 @@ function SignedIn({ me }: { me: Me }) {
   };
   return (
     <Shell route={route} me={me} onSignOut={() => void signOut()}>
-      <ErrorBoundary key={route.section}><Page route={route} me={me} /></ErrorBoundary>
+      <ErrorBoundary key={route.section}><Suspense fallback={<div className="page"><p className="muted" role="status">Loading…</p></div>}><Page route={route} me={me} /></Suspense></ErrorBoundary>
     </Shell>
   );
 }

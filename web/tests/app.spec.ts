@@ -121,6 +121,7 @@ test('new kundali tabs: today, transits, divisional charts, timing, ashtakavarga
   await openChart(page);
   await page.getByRole('tab', { name: 'Today' }).click();
   await expect(page.locator('.today')).toContainText('Tara bala');
+  await expect(page.locator('.today .week-strip li')).toHaveCount(7);
   await expect(page.locator('.today .planet-table tbody tr')).toHaveCount(9);
   // The planets read from the Moon, with the book's view (Brihat Samhita 104).
   await expect(page.locator('.transit-now li')).toHaveCount(7);

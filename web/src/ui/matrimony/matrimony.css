@@ -142,3 +142,4 @@
 .mat-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .mat-chosen li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; border: 1px solid var(--c-accent-line); background: var(--c-accent-soft); color: var(--c-accent-text); font-size: var(--fs-12, 12px); }
 .mat-chosen button { min-width: 32px; min-height: 32px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; }
+.mat-feedback{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}

@@ -49,3 +49,9 @@
 .today-verdict--mixed { border-left: 4px solid var(--c-accent); }
 .today-verdict--quiet { border-left: 4px solid var(--c-warning); }
 .today-why > summary, .today-planets > summary { cursor: pointer; padding: 10px 0; font-weight: 500; }
+.week-strip { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week-day { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; border: 1px solid var(--c-line); text-align: center; }
+.week-day--good { border-color: var(--c-success-line); background: var(--c-success-soft); }
+.week-day--mixed { border-color: var(--c-accent-line); background: var(--c-accent-soft); }
+.week-day--quiet { border-color: var(--c-warning-line); background: var(--c-warning-soft); }
+.week-word { font-size: 12px; }

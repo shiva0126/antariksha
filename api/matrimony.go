@@ -85,6 +85,7 @@ func (s *Server) matrimonyRoutes() {
 	s.biodataRoutes()
 	s.matrimonyV2Routes()
 	s.matrimonyDatingRoutes()
+	s.memberRightsRoutes()
 	s.memberRoute("GET /api/matrimony/me", s.matrimonyMe)
 	s.memberRoute("PUT /api/matrimony/me", s.saveMatrimony)
 	s.memberRoute("POST /api/matrimony/explanation/{peer}", s.matrimonyExplanation)

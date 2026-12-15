@@ -40,6 +40,18 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
         {data.sade_sati.active && <p>Saturn's 7½-year Sade Sati is running: a time for patience and steady effort.</p>}
         <p className="muted small">You are in {grahaEnglish(d.maha ?? '')}'s main period, with {grahaEnglish(d.antara ?? '')}'s sub-period until {longDate(d.to)}. <a href="#kundali/dasha">Timing for the coming months →</a></p>
       </article>
+      {data.week && data.week.length > 0 && (
+        <article className="card today-week" aria-label="Your week">
+          <h3>Your week</h3>
+          <ol className="week-strip">{data.week.map(w => { const [tone] = dayVerdict(w.tara_good, w.chandra_good); return (
+            <li key={w.date} className={'week-day week-day--' + tone} title={`${w.tara} tara (${w.moon_nakshatra}); Moon ${ord(w.chandra_house)} from yours`}>
+              <b>{new Date(w.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}</b>
+              <span className="small">{new Date(w.date + 'T12:00:00').getDate()}</span>
+              <span className="week-word">{tone === 'good' ? 'Good' : tone === 'mixed' ? 'Fair' : 'Quiet'}</span>
+            </li>); })}</ol>
+          <p className="muted small">Good: a fine day to start things. Fair: go gently with big decisions. Quiet: keep to routine. Read from the Moon each morning, for reflection, not certainty.</p>
+        </article>
+      )}
       <details className="today-why"><summary>Why: the Moon today, read from your birth star and Moon sign</summary>
       <div className="grid-3">
         <article className="card">
