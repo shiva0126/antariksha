@@ -1,4 +1,4 @@
-import type { ChartInput, ChartResponse, ChatAnswer, ChatMessage, MatchResponse, MuhurtaEvent, MuhurtaResponse, PlaceHit, ReadingResponse, ShadbalaResponse, TodayResponse, TransitsResponse, VargaResponse, VarshaphalResponse } from './types';
+import type { ChartInput, ChartResponse, ChatAnswer, ChatMessage, MatchResponse, MuhurtaEvent, MuhurtaResponse, PlaceHit, ReadingResponse, ShadbalaResponse, TodayResponse, LibraryResponse, TransitsResponse, VargaResponse, VarshaphalResponse } from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init);
@@ -70,6 +70,17 @@ export const getTransits = (input: ChartInput, months = 24, signal?: AbortSignal
 /** The Tajika year chart (Varshaphal) for the running birthday year, or a given year. */
 export const getVarshaphal = (input: ChartInput, year?: number, signal?: AbortSignal) =>
   request<VarshaphalResponse>(`/api/varshaphal?${query(input, year ? { year: String(year) } : {})}`, { signal });
+
+/** The classical books: search by words, book and topic, or the passages that apply to one chart. */
+export const getLibrary = (p: { q?: string; book?: string; topic?: string; mine?: ChartInput; offset?: number }, signal?: AbortSignal) => {
+  const extra: Record<string, string> = {};
+  if (p.q) extra.q = p.q;
+  if (p.book) extra.book = p.book;
+  if (p.topic) extra.topic = p.topic;
+  if (p.offset) extra.offset = String(p.offset);
+  const qs = p.mine ? query(p.mine, { ...extra, mine: '1' }) : new URLSearchParams(extra).toString();
+  return request<LibraryResponse>(`/api/library?${qs}`, { signal });
+};
 
 export const calendarURL = (year: number, place: { lat: number; lon: number; tz: string }, vrat = true) =>
   `/api/calendar.ics?${new URLSearchParams({ year: String(year), lat: String(place.lat), lon: String(place.lon), tz: place.tz, vrat: vrat ? '1' : '0' })}`;

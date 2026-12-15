@@ -195,6 +195,23 @@ test('place search finds towns by old names', async ({ page }) => {
   await expect(page.locator('.place-search small')).toContainText('Asia/Kolkata');
 });
 
+test('library: search the books, read a verse, filter to my chart', async ({ page }) => {
+  await openChart(page);
+  await page.getByRole('tab', { name: 'Library' }).click();
+  const lib = page.locator('.library');
+  await expect(lib.locator('.library-item').first()).toBeVisible();
+  await lib.getByRole('searchbox').fill('Saturn');
+  await expect(lib.locator('.library-item').first()).toContainText('Saturn');
+  const first = lib.locator('.library-item').first();
+  await first.getByText("The book's words").click();
+  await expect(first.locator('.library-verse')).toBeVisible();
+  const all = await lib.locator('[aria-live]').textContent();
+  await lib.getByRole('searchbox').fill('');
+  await lib.getByRole('button', { name: /For my chart/ }).click();
+  await expect(lib.locator('[aria-live]')).toContainText('apply to this chart');
+  expect(all).not.toBeNull();
+});
+
 test('chat answers are machine-translated with the English original kept', async ({ page }) => {
   await openChart(page);
   await setting(page, 'Language', 'kn');

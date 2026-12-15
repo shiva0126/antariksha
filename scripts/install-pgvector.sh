@@ -2,8 +2,10 @@
 # Builds a user-owned, relocated copy of the system PostgreSQL 16 install with
 # the Ubuntu pgvector package added, so the dedicated native instance can load
 # `vector` without root. PostgreSQL resolves share/ and lib/ relative to its own
-# executable, so bin/ is copied (symlinks would resolve back to /usr) while
-# lib/ and share/ are symlink farms plus the extracted pgvector files.
+# executable, so bin/ is copied (symlinks would resolve back to /usr). lib/ is
+# copied too: a symlinked lib/ follows Ubuntu's postgresql-16 updates while the
+# copied binary does not, and the mismatch breaks plpgsql (December 2026).
+# share/ (SQL and data files) stays a symlink farm, plus the pgvector files.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME="$ROOT/.runtime"
@@ -23,7 +25,7 @@ dpkg-deb -x "$WORK"/postgresql-16-pgvector_*.deb "$WORK/x"
 rm -rf "$DIST.tmp"
 mkdir -p "$DIST.tmp/usr/lib/postgresql/16/lib" "$DIST.tmp/usr/share/postgresql/16/extension"
 cp -a "$SYS_BIN" "$DIST.tmp/usr/lib/postgresql/16/bin"
-for f in "$SYS_LIB"/*; do ln -s "$f" "$DIST.tmp/usr/lib/postgresql/16/lib/"; done
+cp -aL "$SYS_LIB"/. "$DIST.tmp/usr/lib/postgresql/16/lib/"
 for f in "$SYS_SHARE"/*; do
   [[ "$(basename "$f")" == extension ]] || ln -s "$f" "$DIST.tmp/usr/share/postgresql/16/"
 done

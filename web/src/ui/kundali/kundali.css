@@ -37,3 +37,10 @@
 .transit-now-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .forecast-themes summary { cursor: pointer; font-size: 13px; color: var(--c-text-muted); }
 .varsha { display: grid; gap: 8px; }
+.library { display: grid; gap: 12px; }
+.library-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.library-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.library-item { border: 1px solid var(--c-line); border-radius: var(--r-md, 10px); padding: 12px 14px; display: grid; gap: 6px; background: var(--c-surface); }
+.library-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.library-plain { margin: 0; }
+.library-verse { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--c-accent-line); color: var(--c-text-soft); font-style: italic; white-space: pre-line; max-width: 70ch; }

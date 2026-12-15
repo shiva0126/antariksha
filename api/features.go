@@ -29,6 +29,7 @@ func (s *Server) featureRoutes() {
 	s.mux.HandleFunc("GET /api/today", s.today)
 	s.mux.HandleFunc("GET /api/transits", s.transits)
 	s.mux.HandleFunc("GET /api/varshaphal", s.varshaphal)
+	s.mux.Handle("GET /api/library", s.limit(s.library, 60))
 	s.mux.HandleFunc("GET /api/calendar.ics", s.calendarICS)
 	s.mux.HandleFunc("DELETE /api/chat/session", s.deleteChat)
 }

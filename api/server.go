@@ -28,6 +28,7 @@ type Server struct {
 	reading        *reading.Service
 	chats          ChatStore
 	translator     *Translator
+	lib            libraryCache
 	mailer         EmailSender
 	matchBudget    *rateLimiter
 	adminBudget    *rateLimiter

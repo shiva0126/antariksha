@@ -12,6 +12,7 @@ import { BirthForm, type BirthDetails } from './BirthForm';
 import { ChartBar } from './ChartBar';
 import { ChartTab } from './ChartTab';
 import { DashaTimeline } from './DashaTimeline';
+import { LibraryTab } from './LibraryTab';
 import { PlanetTable } from './PlanetTable';
 import { ReadingPanel } from './ReadingPanel';
 import { ReportView } from './ReportView';
@@ -20,7 +21,7 @@ import { TodayTab } from './TodayTab';
 import { TimingTab } from './TimingTab';
 import './kundali.css';
 
-const TABS = ['overview', 'chart', 'planets', 'dasha', 'reading', 'ask', 'systems'] as const;
+const TABS = ['overview', 'chart', 'planets', 'dasha', 'reading', 'ask', 'library', 'systems'] as const;
 type Tab = typeof TABS[number];
 
 export function KundaliPage({ sub = '' }: { sub?: string }) {
@@ -93,7 +94,7 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
     );
   }
 
-  const tabs = [{ id: 'overview', label: t('Overview') }, { id: 'chart', label: t('Chart') }, { id: 'planets', label: t('Planets') }, { id: 'dasha', label: t('Timing') }, { id: 'reading', label: t('Reading') }, { id: 'ask', label: t('Ask Astrisk') }, { id: 'systems', label: t('Other systems') }] as { id: Tab; label: string }[];
+  const tabs = [{ id: 'overview', label: t('Overview') }, { id: 'chart', label: t('Chart') }, { id: 'planets', label: t('Planets') }, { id: 'dasha', label: t('Timing') }, { id: 'reading', label: t('Reading') }, { id: 'ask', label: t('Ask Astrisk') }, { id: 'library', label: t('Library') }, { id: 'systems', label: t('Other systems') }] as { id: Tab; label: string }[];
   return (
     <div className="page kundali">
       {!chart ? <Card>{busy ? <Skeleton lines={4} /> : <Notice tone="danger">{error}</Notice>}</Card> : (
@@ -114,6 +115,7 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
             {tab === 'reading' && (report ? <><div className="ds-row no-print"><Button variant="ghost" onClick={() => setReport(false)}>← Back to the reading</Button><Button variant="primary" onClick={() => window.print()}>Print / save as PDF</Button></div><ReportView profile={profile} chart={chart} reading={reading} /></>
               : reading ? <><div className="ds-row"><Button onClick={() => setReport(true)}>{t('Report')}: printable kundali</Button></div><ReadingPanel data={reading} /></> : <Card><Skeleton lines={5} /></Card>)}
             {tab === 'ask' && <ChatPanel key={profile.id} birth={profile} name={profile.name} />}
+            {tab === 'library' && <LibraryTab birth={profile} />}
             {tab === 'systems' && <MoreReadings embedded />}
           </div>
         </>

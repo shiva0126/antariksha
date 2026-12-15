@@ -16,6 +16,14 @@ if ! ok http://127.0.0.1:3000/healthz; then
   restart panchang.service 8
   if ok http://127.0.0.1:3000/healthz; then alert "API was down and has been restarted."; else alert "API is down and did not recover after a restart."; exit 1; fi
 fi
+# Database functions (triggers on messages, interests, follows, blocks) need
+# plpgsql; a server whose libraries no longer match its binary fails them
+# silently while /healthz stays green (seen after an Ubuntu postgresql-16
+# update in December 2026).
+PG="$HOME/panchang/.runtime/pgdist/usr/lib/postgresql/16/bin/psql"
+if [[ -x "$PG" ]] && ! "$PG" -h "$HOME/panchang/.runtime" -p 55432 -U panchang panchang -Atqc 'DO $$ BEGIN PERFORM 1; END $$' >/dev/null 2>&1; then
+  alert "Database functions (plpgsql) are failing: messages and interests cannot be saved. See docs/operations.md."
+fi
 if systemctl --user is-enabled --quiet astrisk-embedding.service && ! ok http://127.0.0.1:18091/healthz; then
   restart astrisk-embedding.service 20
   ok http://127.0.0.1:18091/healthz && alert "Embedding model was down and has been restarted." || alert "Embedding model is down; chat still works without library search."

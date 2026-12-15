@@ -155,3 +155,6 @@ export interface VarshaphalResponse {
   };
   until: string;
 }
+
+export interface LibraryPassage { title: string; book: string; work: string; ref: string; verse: string; plain: string; topic: string; key: string }
+export interface LibraryResponse { total: number; offset: number; passages: LibraryPassage[]; books: { id: string; title: string }[]; topics: string[] }
