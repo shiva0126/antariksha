@@ -82,10 +82,15 @@ def predict_examples(tok, max_len):
     qa = read("book-qa.jsonl")
     random.shuffle(qa)
     # Round-robin over the kinds; one book rule after every five examples.
+    # PREDICT_FOCUS ("saturn_ingress,match_kuja") gives the named kinds two
+    # turns per round, for the kinds the last score found weakest.
+    focus = set(filter(None, os.environ.get("PREDICT_FOCUS", "").split(",")))
     order, i = [], 0
     while any(by_kind.values()):
         for kind in sorted(by_kind):
-            if by_kind[kind]:
+            for _ in range(2 if kind in focus else 1):
+                if not by_kind[kind]:
+                    break
                 order.append(by_kind[kind].pop())
                 if len(order) % 5 == 0 and i < len(qa):
                     order.append(qa[i])
@@ -126,6 +131,9 @@ def train(stage, minutes, max_len, threads, lr):
         model.gradient_checkpointing_enable()
         model.enable_input_require_grads()
     prev = os.path.join(OUT, {"sft": "adapter-books", "predict": "adapter-sft"}.get(stage, ""))
+    # A further predict round continues from the last predict adapter.
+    if stage == "predict" and os.environ.get("PREDICT_CONTINUE") == "1" and os.path.isdir(os.path.join(OUT, "adapter-predict")):
+        prev = os.path.join(OUT, "adapter-predict")
     if stage in ("sft", "predict") and os.path.isdir(prev):
         model = PeftModel.from_pretrained(model, prev, is_trainable=True)
         log(f"continuing from {prev}")

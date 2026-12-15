@@ -4,6 +4,8 @@
 #   llama-server on port 18094 -> llmdata evalpredict on the same sample as
 #   the base model (.runtime/llm-data/evalpredict-base.json).
 # Usage: scripts/train-local.sh [minutes]   (default 480)
+# Further rounds: --setenv=PREDICT_CONTINUE=1 continues from the last predict
+# adapter; --setenv=PREDICT_FOCUS=saturn_ingress,match_kuja doubles weak kinds.
 # Run it as a resource-limited systemd unit, so it survives the terminal and
 # leaves the site and the shell responsive (an unlimited run once pushed the
 # load past 80 and stalled WSL):
