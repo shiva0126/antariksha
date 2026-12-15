@@ -37,12 +37,14 @@ if [ ! -s .runtime/llm-data/evalpredict-base.json ]; then
   score "$LLM/Qwen3-0.6B-Q8_0.gguf" qwen3-0.6b base
 fi
 
+if [ "${SKIP_TRAIN:-}" != 1 ]; then
 log "train-local: predict stage, $MINUTES min"
 TRAIN_CHECKPOINTING=1 PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage predict --minutes "$MINUTES" --max-len 1300 --threads 2
 PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage merge
+fi
 
 log "train-local: converting to GGUF"
-PYTHONPATH=.runtime/train-deps:$LLM/convert/gguf-py python3 $LLM/convert/convert_hf_to_gguf.py "$OUT/merged" --outfile "$OUT/astrisk-0.6b-f16.gguf" --outtype f16 >/dev/null
+PYTHONPATH=.runtime/train-deps:$LLM/convert:$LLM/convert/gguf-py python3 $LLM/convert/convert_hf_to_gguf.py "$OUT/merged" --outfile "$OUT/astrisk-0.6b-f16.gguf" --outtype f16 >/dev/null
 LD_LIBRARY_PATH=$LLM/llama-b11443 $LLM/llama-b11443/llama-quantize "$OUT/astrisk-0.6b-f16.gguf" "$LLM/astrisk-0.6b-Q8_0.gguf" Q8_0 >/dev/null
 rm -f "$OUT/astrisk-0.6b-f16.gguf"
 
