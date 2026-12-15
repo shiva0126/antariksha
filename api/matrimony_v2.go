@@ -104,12 +104,13 @@ func (s *Server) saveAlertPreference(w http.ResponseWriter, r *http.Request, id 
 // needs the moment of birth, not the place; lagna-based rules are skipped.
 type memberBirth struct {
 	Date, Time, TimeAccuracy string
-	Place      *birthPlace
+	Place                    *birthPlace
 }
 
 type memberChart struct {
 	Chart    engine.Chart
 	HasPlace bool
+	MoonOnly bool // the birth time is approximate
 }
 
 type chartCache struct {
@@ -130,7 +131,9 @@ func (s *Server) forgetChart(id string) {
 }
 
 func (s *Server) chartOf(id string, b memberBirth) (memberChart, bool) {
-	if b.Date == "" || b.Time == "" || b.TimeAccuracy != "exact" || b.Place == nil || !b.Place.valid() || s.engine == nil {
+	// An approximate time still places the Moon (it moves about half a
+	// degree an hour), so Moon-based matching is offered, labelled.
+	if b.Date == "" || b.Time == "" || (b.TimeAccuracy != "exact" && b.TimeAccuracy != "approximate") || b.Place == nil || !b.Place.valid() || s.engine == nil {
 		return memberChart{}, false
 	}
 	in := engine.ChartInput{Date: b.Date, Time: b.Time, Lat: b.Place.Lat, Lon: b.Place.Lon, TZ: b.Place.TZ}
@@ -145,7 +148,7 @@ func (s *Server) chartOf(id string, b memberBirth) (memberChart, bool) {
 	if err != nil {
 		return memberChart{}, false
 	}
-	mc := memberChart{Chart: c, HasPlace: b.Place != nil}
+	mc := memberChart{Chart: c, HasPlace: b.Place != nil, MoonOnly: b.TimeAccuracy != "exact"}
 	memberCharts.mu.Lock()
 	if len(memberCharts.m) > 4096 {
 		memberCharts.m = map[string]memberChart{}
@@ -186,9 +189,16 @@ type horoscopeMatch struct {
 	YourNumber  int      `json:"your_root_number"`
 	YourGraha   string   `json:"your_root_graha"`
 	ViewerIsBoy bool     `json:"viewer_is_groom_side"`
-	engineMatch engine.Match
-	boyC, girlC memberChart
-	boyB, girlB memberBirth
+	// MoonOnly: a birth time is approximate, so only Moon-based kootas are
+	// reliable and lagna-based Mangal dosha is not read.
+	MoonOnly      bool   `json:"moon_only"`
+	PoruthamGood  int    `json:"porutham_good"`
+	PoruthamTotal int    `json:"porutham_total"`
+	Rajju         string `json:"rajju,omitempty"`
+	Vedha         string `json:"vedha,omitempty"`
+	engineMatch   engine.Match
+	boyC, girlC   memberChart
+	boyB, girlB   memberBirth
 }
 type kScore struct {
 	Name  string  `json:"name"`
@@ -197,7 +207,7 @@ type kScore struct {
 }
 
 func mangalWord(mc memberChart) string {
-	if !mc.HasPlace {
+	if !mc.HasPlace || mc.MoonOnly {
 		return "unknown"
 	}
 	if on, _ := engine.MangalDosha(mc.Chart); on {
@@ -227,7 +237,16 @@ func (s *Server) compareMembers(viewer, them string, vb, tb memberBirth, vKind, 
 	if err != nil {
 		return nil, false
 	}
-	h := &horoscopeMatch{Guna: m.Total, Max: m.Max, Doshas: m.Doshas, Exceptions: m.Exceptions, TheirMangal: mangalWord(tc), YourMangal: mangalWord(vc), ViewerIsBoy: isBoy, engineMatch: m, boyC: boy, girlC: girl, boyB: bb, girlB: gb}
+	h := &horoscopeMatch{Guna: m.Total, Max: m.Max, Doshas: m.Doshas, Exceptions: m.Exceptions, TheirMangal: mangalWord(tc), YourMangal: mangalWord(vc), ViewerIsBoy: isBoy, engineMatch: m, boyC: boy, girlC: girl, boyB: bb, girlB: gb,
+		MoonOnly: vc.MoonOnly || tc.MoonOnly, PoruthamGood: m.PoruthamGood, PoruthamTotal: len(m.Poruthams)}
+	for _, p := range m.Poruthams {
+		switch p.Name {
+		case "Rajju":
+			h.Rajju = p.Status
+		case "Vedha":
+			h.Vedha = p.Status
+		}
+	}
 	if h.Doshas == nil {
 		h.Doshas = []string{}
 	}
@@ -269,6 +288,8 @@ type candidate struct {
 	Reasons    []string          `json:"reasons"`
 	Updated    time.Time         `json:"updated_at"`
 	score      float64
+	nonAstro   float64 // the score without the horoscope, for daily picks
+	pickSource string
 }
 
 type discoverFilters struct {
@@ -306,8 +327,18 @@ func title(s string) string {
 func (c *candidate) addReasons(mine matrimonyDetails, h *horoscopeMatch) {
 	add := func(s string, w float64) { c.Reasons = append(c.Reasons, s); c.score += w }
 	if h != nil {
-		add(fmt.Sprintf("%g/36 gunas", h.Guna), h.Guna/36*3)
+		label := fmt.Sprintf("%g/36 gunas", h.Guna)
+		if h.MoonOnly {
+			label += " (Moon only)"
+		}
+		if h.PoruthamTotal > 0 {
+			label += fmt.Sprintf(", %d/%d poruthams", h.PoruthamGood, h.PoruthamTotal)
+		}
+		// The horoscope weighs at most 2 points, less than the other reasons
+		// together, so it guides but never decides on its own.
+		add(label, h.Guna/36*2)
 	}
+	astro := c.score
 	if c.Details.City != "" && strings.EqualFold(c.Details.City, mine.City) {
 		add("Same city", 1)
 	}
@@ -332,6 +363,7 @@ func (c *candidate) addReasons(mine matrimonyDetails, h *horoscopeMatch) {
 	if c.Details.Relocation != "" && mine.Relocation != "" && c.Details.Relocation != mine.Relocation {
 		c.Reasons = append(c.Reasons, "Discuss: relocation preferences differ")
 	}
+	c.nonAstro = c.score - astro
 }
 
 func (s *Server) discoverV2(w http.ResponseWriter, r *http.Request, id string) {
@@ -343,14 +375,13 @@ func (s *Server) discoverV2(w http.ResponseWriter, r *http.Request, id string) {
 
 // discoverFor lists eligible profiles for owner, as seen by viewer (the owner,
 // or a family helper with an accepted grant).
-func (s *Server) discoverFor(w http.ResponseWriter, r *http.Request, owner, viewer string) {
-	f := parseDiscoverFilters(r.URL.Query())
-	ctx := r.Context()
+// loadCandidates reads every profile eligible for owner, as seen by viewer
+// (the owner, or a family helper with an accepted grant), with horoscope
+// matching and reasons. needsProfile is true when owner has no profile.
+func (s *Server) loadCandidates(ctx context.Context, owner, viewer string) (all []candidate, myHoro, needsProfile bool, err error) {
 	var mineRaw []byte
-	var myHoro bool
-	if err := s.membersDB().QueryRow(ctx, `SELECT details,horoscope_visible FROM matrimony_profiles WHERE account_id=$1`, owner).Scan(&mineRaw, &myHoro); err != nil {
-		writeJSON(w, 200, map[string]any{"items": []candidate{}, "total": 0, "page": 0, "pages": 0, "needs_profile": true})
-		return
+	if err = s.membersDB().QueryRow(ctx, `SELECT details,horoscope_visible FROM matrimony_profiles WHERE account_id=$1`, owner).Scan(&mineRaw, &myHoro); err != nil {
+		return nil, false, true, nil
 	}
 	var mine matrimonyDetails
 	_ = json.Unmarshal(mineRaw, &mine)
@@ -360,30 +391,31 @@ func (s *Server) discoverFor(w http.ResponseWriter, r *http.Request, owner, view
  ARRAY(SELECT unnest(c.interests) INTERSECT SELECT unnest(me.interests)),
  p.verified_at IS NOT NULL, p.horoscope_visible, p.updated_at,
  COALESCE((SELECT kind FROM matrimony_saved sv WHERE sv.owner=$1 AND sv.target=a.id),''),
- COALESCE((SELECT CASE WHEN i.status='accepted' THEN 'accepted' WHEN i.status='declined' THEN 'declined' WHEN i.sender=$1 THEN 'sent' ELSE 'received' END FROM matrimony_interests i WHERE (i.sender=$1 AND i.recipient=a.id) OR (i.sender=a.id AND i.recipient=$1) ORDER BY i.created_at DESC LIMIT 1),''),
- COALESCE(to_char(a.birth_date,'YYYY-MM-DD'),''),COALESCE(to_char(a.birth_time,'HH24:MI'),''),a.birth_time_accuracy,a.birth_place
+ COALESCE((SELECT CASE WHEN i.status='accepted' THEN 'accepted' WHEN i.status='declined' THEN 'declined' WHEN i.status='expired' OR i.expires_at<=now() THEN CASE WHEN i.sender=$1 THEN 'expired' ELSE '' END WHEN i.sender=$1 THEN 'sent' ELSE 'received' END FROM matrimony_interests i WHERE (i.sender=$1 AND i.recipient=a.id) OR (i.sender=a.id AND i.recipient=$1) ORDER BY (i.status='accepted') DESC, i.created_at DESC LIMIT 1),''),
+ COALESCE(to_char(a.birth_date,'YYYY-MM-DD'),''),COALESCE(to_char(a.birth_time,'HH24:MI'),''),a.birth_time_accuracy,a.birth_place,
+ EXISTS(SELECT 1 FROM matrimony_consents k WHERE k.account_id=a.id AND k.purpose='community_details' AND k.withdrawn_at IS NULL)
  FROM matrimony_profiles p JOIN member_accounts a ON a.id=p.account_id JOIN member_settings c ON c.account_id=a.id
  JOIN member_settings me ON me.account_id=$1 JOIN matrimony_profiles mine ON mine.account_id=$1
  WHERE matrimony_visible(a.id,$1) AND a.id<>$2 AND NOT member_blocked(a.id,$2)
  AND ($1=$2 OR delegate_allowed($1,$2))
  ORDER BY p.updated_at DESC LIMIT 500`, owner, viewer)
 	if err != nil {
-		s.logger.Error("discover", "error", err)
-		problem(w, 500, fmt.Errorf("discovery unavailable"))
-		return
+		return nil, myHoro, false, err
 	}
-	var all []candidate
+	defer rows.Close()
 	for rows.Next() {
 		var c candidate
 		var details, photos, place []byte
-		var theirHoro bool
+		var theirHoro, communityShown bool
 		var b memberBirth
-		if err = rows.Scan(&c.ID, &c.Handle, &details, &c.Avatar, &c.Accent, &c.Age, &photos, &c.Shared, &c.Verified, &theirHoro, &c.Updated, &c.Saved, &c.Interest, &b.Date, &b.Time, &b.TimeAccuracy, &place); err != nil {
-			rows.Close()
-			problem(w, 500, fmt.Errorf("discovery unavailable"))
-			return
+		if err = rows.Scan(&c.ID, &c.Handle, &details, &c.Avatar, &c.Accent, &c.Age, &photos, &c.Shared, &c.Verified, &theirHoro, &c.Updated, &c.Saved, &c.Interest, &b.Date, &b.Time, &b.TimeAccuracy, &place, &communityShown); err != nil {
+			return nil, myHoro, false, err
 		}
 		_ = json.Unmarshal(details, &c.Details)
+		if !communityShown {
+			// Religion, community and mother tongue only with their consent.
+			c.Details.Religion, c.Details.Community, c.Details.MotherTongue = "", "", ""
+		}
 		_ = json.Unmarshal(photos, &c.Photos)
 		if len(place) > 0 {
 			var p birthPlace
@@ -403,13 +435,29 @@ func (s *Server) discoverFor(w http.ResponseWriter, r *http.Request, owner, view
 			if h, ok := s.compareMembers(owner, c.ID, ownerBirth, b, mine.ProfileKind, c.Details.ProfileKind); ok {
 				c.Horoscope = h
 			} else {
-				c.HoroReason = "Both members need an exact birth time and confirmed birthplace/timezone for horoscope matching."
+				c.HoroReason = "Both members need a birth time (exact, or approximate for Moon-only matching) and a confirmed birthplace for horoscope matching."
 			}
 		}
 		c.addReasons(mine, c.Horoscope)
 		all = append(all, c)
 	}
-	rows.Close()
+	return all, myHoro, false, rows.Err()
+}
+
+// discoverFor lists eligible profiles for owner, as seen by viewer (the owner,
+// or a family helper with an accepted grant).
+func (s *Server) discoverFor(w http.ResponseWriter, r *http.Request, owner, viewer string) {
+	f := parseDiscoverFilters(r.URL.Query())
+	all, myHoro, needs, err := s.loadCandidates(r.Context(), owner, viewer)
+	if needs {
+		writeJSON(w, 200, map[string]any{"items": []candidate{}, "total": 0, "page": 0, "pages": 0, "needs_profile": true})
+		return
+	}
+	if err != nil {
+		s.logger.Error("discover", "error", err)
+		problem(w, 500, fmt.Errorf("discovery unavailable"))
+		return
+	}
 	items := []candidate{}
 	for _, c := range all {
 		d := c.Details
@@ -553,7 +601,9 @@ func (s *Server) comparablePair(w http.ResponseWriter, r *http.Request, id, peer
 		return nil, false
 	}
 	h, ok := s.compareMembers(id, peer, mb, pb, myKind, theirKind)
-	if !ok {
+	// The full comparison reads the lagna and Mars houses, which an
+	// approximate time cannot support; cards show a labelled Moon-only match.
+	if !ok || h.MoonOnly {
 		problem(w, 409, fmt.Errorf("both members need an exact birth time and confirmed birthplace/timezone for this comparison"))
 		return nil, false
 	}

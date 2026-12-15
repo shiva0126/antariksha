@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { useFeedback } from '../../ds';
+import { Dialog } from '../common/Dialog';
+import { ReportForm } from './Discover';
 import { Avatar, memberAPI } from '../community/shared';
 import { displayName, type Interest } from './types';
 
-type Message = { id: number; body: string; mine: boolean; created_at: string };
+type Message = { id: number; body: string; mine: boolean; created_at: string; read_at?: string | null; caution?: boolean };
 const POLL_MS = 10_000;
 
 /** Chat with an accepted match. New messages arrive by polling every 10 s
@@ -13,7 +15,7 @@ function Conversation({ peer, onClose, onChanged }: { peer: Interest; onClose: (
   const t = useT();
   const fb = useFeedback();
   const [messages, setMessages] = useState<Message[]>([]), [body, setBody] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const [contacts, setContacts] = useState<{ mine: string; theirs: string }>({ mine: '', theirs: '' }), [contact, setContact] = useState(''), [sharing, setSharing] = useState(false);
+  const [contacts, setContacts] = useState<{ mine: string; theirs: string }>({ mine: '', theirs: '' }), [contact, setContact] = useState(''), [sharing, setSharing] = useState(false), [report, setReport] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const name = displayName(peer);
   async function load() {
@@ -35,7 +37,10 @@ function Conversation({ peer, onClose, onChanged }: { peer: Interest; onClose: (
       </header>
       <div className="member-messages mat-messages" ref={log} aria-live="polite">
         {messages.length === 0 && <p className="muted">Say hello. A good start: something from their biodata you would like to know more about.</p>}
-        {messages.map(m => <p key={m.id} className={m.mine ? 'mine' : ''}><span>{m.body}</span><time>{new Date(m.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></p>)}
+        {messages.map(m => <div key={m.id}>
+          <p className={m.mine ? 'mine' : ''}><span>{m.body}</span><time>{new Date(m.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{m.mine && <span className="mat-read" title={m.read_at ? 'Read' : 'Sent'}>{m.read_at ? ' ✓✓' : ' ✓'}</span>}</time></p>
+          {m.caution && <p className="mat-caution" role="note">⚠ This message mentions money, payments or moving to another app. Genuine matches never ask for money, fees or gifts. If you are asked, stop replying, report and call <b>1930</b>.</p>}
+        </div>)}
       </div>
       <form className="composer" onSubmit={e => { e.preventDefault(); if (!body.trim()) return; void act(async () => { await memberAPI(`/api/matrimony/messages/${peer.id}`, 'POST', { body }); setBody(''); await load(); }); }}>
         <label className="sr-only" htmlFor="mat-msg">Message</label>
@@ -55,9 +60,11 @@ function Conversation({ peer, onClose, onChanged }: { peer: Interest; onClose: (
       </div>
       <div className="mat-actions">
         <button className="ghost" disabled={busy} onClick={() => void act(async () => { await memberAPI('/api/matrimony/interests', 'POST', { target: peer.id, action: 'unmatch' }); onChanged(); onClose(); })}>Unmatch</button>
+        <button className="ghost danger-text" onClick={() => setReport(true)}>Report</button>
         <button className="ghost danger-text" disabled={busy} onClick={async () => { if (await fb.confirm({ title: `Block ${name}? You will no longer see each other or be able to message.` })) void act(async () => { await memberAPI('/api/community/blocks', 'POST', { target: peer.id, block: true }); onChanged(); onClose(); }); }}>Block</button>
       </div>
       {error && <p role="alert" className="form-error">{error}</p>}
+      <Dialog open={report} onClose={() => setReport(false)} title={`Report ${name}`}><ReportForm subject={peer.id} name={name} /></Dialog>
     </section>
   );
 }
@@ -68,11 +75,13 @@ export function Interests({ open }: { open?: string }) {
   async function load() { try { const rows = await memberAPI<Interest[]>('/api/matrimony/interests'); setItems(rows); if (open) setPeer(rows.find(r => r.id === open && r.status === 'accepted')); } catch (e) { setError(e instanceof Error ? e.message : 'Request failed'); } finally { setLoading(false); } }
   useEffect(() => { void load(); const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30_000); return () => clearInterval(timer); }, []);
   const act = (target: string, action: string) => memberAPI('/api/matrimony/interests', 'POST', { target, action }).then(load).catch(e => setError(e.message));
-  const received = items.filter(i => !i.outgoing && i.status === 'pending'), sent = items.filter(i => i.outgoing && i.status === 'pending'), connected = items.filter(i => i.status === 'accepted');
+  const [reportPeer, setReportPeer] = useState<Interest>();
+  const live = (i: Interest) => !i.expires_at || new Date(i.expires_at) > new Date();
+  const received = items.filter(i => !i.outgoing && i.status === 'pending' && live(i)), sent = items.filter(i => i.outgoing && (i.status === 'pending' || i.status === 'expired')), connected = items.filter(i => i.status === 'accepted'), past = items.filter(i => i.status === 'declined');
   const row = (i: Interest, actions: React.ReactNode) => (
     <li key={i.id + i.status} className="mat-interest">
       <Avatar kind={i.avatar} accent={i.accent} />
-      <div><b>{displayName(i)}</b>{i.note && <p className="mat-note">“{i.note}”</p>}<p className="muted small">{new Date(i.last_message || i.created_at).toLocaleDateString()}</p></div>
+      <div><b>{displayName(i)}</b>{!!i.unread && <span className="count mat-unread" aria-label={`${i.unread} unread`}>{i.unread}</span>}{i.note && <p className="mat-note">“{i.note}”</p>}<p className="muted small">{new Date(i.last_message || i.created_at).toLocaleDateString()}</p></div>
       <div className="mat-actions">{actions}</div>
     </li>
   );
@@ -80,18 +89,23 @@ export function Interests({ open }: { open?: string }) {
     <div className="mat-interests">
       {error && <p role="alert" className="form-error">{error}</p>}
       {loading && <p className="muted">Loading…</p>}
-      <section className="card"><h3>{t('Received')} <span className="count">{received.length}</span></h3>
+      <section className="card"><h3>Likes you <span className="count">{received.length}</span></h3>
         {received.length === 0 ? <p className="muted">No new interests. Complete your profile and turn on horoscope matching to appear with reasons on more cards.</p> :
-          <ul className="mat-list">{received.map(i => row(i, <><button className="primary" onClick={() => void act(i.id, 'accept')}>{t('Accept')}</button><button className="ghost" onClick={() => void act(i.id, 'decline')}>{t('Decline')}</button></>))}</ul>}
+          <ul className="mat-list">{received.map(i => row(i, <><button className="primary" onClick={() => void act(i.id, 'accept')}>♥ Like back</button><button className="ghost" onClick={() => void act(i.id, 'decline')}>{t('Decline')}</button></>))}</ul>}
       </section>
-      <section className="card"><h3>{t('Connected')} <span className="count">{connected.length}</span></h3>
-        {connected.length === 0 ? <p className="muted">When someone accepts your interest, or you accept theirs, you can chat here.</p> :
+      <section className="card"><h3>Matches <span className="count">{connected.length}</span></h3>
+        {connected.length === 0 ? <p className="muted">When you both like each other it's a match, and you can chat here.</p> :
           <ul className="mat-list">{connected.map(i => row(i, <button className="primary" onClick={() => setPeer(i)}>{t('Open chat')}</button>))}</ul>}
       </section>
       {peer && <Conversation key={peer.id} peer={peer} onClose={() => setPeer(undefined)} onChanged={() => void load()} />}
       <section className="card"><h3>{t('Sent')} <span className="count">{sent.length}</span></h3>
-        {sent.length === 0 ? <p className="muted">Interests you send appear here until they are answered.</p> : <ul className="mat-list">{sent.map(i => row(i, <span className="tag">Waiting</span>))}</ul>}
+        {sent.length === 0 ? <p className="muted">Likes you send appear here until they are answered. Unanswered likes expire after 30 days.</p> : <ul className="mat-list">{sent.map(i => row(i, i.status === 'expired' || !live(i) ? <span className="tag">No reply</span> : <span className="tag">Waiting</span>))}</ul>}
       </section>
+      {past.length > 0 && <section className="card"><h3>Past <span className="count">{past.length}</span></h3>
+        <p className="muted small">Declined or unmatched. You can still report someone here.</p>
+        <ul className="mat-list">{past.map(i => row(i, <button className="ghost danger-text" onClick={() => setReportPeer(i)}>Report</button>))}</ul>
+      </section>}
+      <Dialog open={!!reportPeer} onClose={() => setReportPeer(undefined)} title={reportPeer ? `Report ${displayName(reportPeer)}` : ''}>{reportPeer && <ReportForm subject={reportPeer.id} name={displayName(reportPeer)} />}</Dialog>
     </div>
   );
 }

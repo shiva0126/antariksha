@@ -28,7 +28,7 @@ test('matrimony explains missing preferences and stops after a block',async({pag
  async function setup(request:typeof page.request,suffix:string){
   expect((await request.post('/api/auth/register',{headers,data:{email:`compare_${Date.now()}_${suffix.replaceAll(' ','_')}@example.com`,password:'comparison-browser-password',birth_date:'1996-05-14',birth_time:'10:15',consent:true}})).status()).toBe(201);
   expect((await request.put('/api/community/settings',{headers,data:{community:true,birth_date:'1996-05-14',avatar:'sun',interests:['hiking']}})).status()).toBe(200);
-  expect((await request.put('/api/matrimony/me',{headers,data:{active:true,consent:true,details:{display_name:suffix,city:'Bengaluru',min_age:18,max_age:70}}})).status()).toBe(200);
+  expect((await request.put('/api/matrimony/me',{headers,data:{active:true,consent:true,details:{display_name:suffix,city:'Bengaluru',min_age:21,max_age:70}}})).status()).toBe(200);
   return (await request.get('/api/me')).json();
  }
  await setup(page.request,'Viewer');const peer=await setup(other.request,'Comparison profile');

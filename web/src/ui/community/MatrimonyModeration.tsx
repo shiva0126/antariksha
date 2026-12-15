@@ -1,10 +1,10 @@
 import { useEffect,useState } from 'react';
 import { Feedback,memberAPI,useAction } from './shared';
 export function MatrimonyModeration(){
- const action=useAction(),[reports,setReports]=useState<{id:number;handle:string;reason:string;details:{introduction:string}}[]>([]);
+ const action=useAction(),[reports,setReports]=useState<{id:number;handle:string;reason:string;category:string;due_at:string|null;auto_hidden:boolean;details:{introduction:string}|null}[]>([]);
  const load=async()=>setReports(await memberAPI('/api/matrimony/moderation'));
  useEffect(()=>{void action.run(load);},[]);
- return <section className="card"><h2>Matrimony reports</h2>{reports.map(r=><article key={r.id}><h3>@{r.handle}</h3><p>{r.details.introduction}</p><p>{r.reason}</p><button disabled={action.busy} onClick={()=>void action.run(async()=>{await memberAPI('/api/matrimony/moderation','POST',{report:r.id,hide:true});await load();})}>Hide profile and photos</button><button disabled={action.busy} onClick={()=>void action.run(async()=>{await memberAPI('/api/matrimony/moderation','POST',{report:r.id,hide:false});await load();})}>Dismiss profile report</button></article>)}{!reports.length&&<p>No open profile reports.</p>}<Feedback {...action}/></section>;
+ return <section className="card"><h2>Matrimony reports</h2>{reports.map(r=><article key={r.id}><h3>@{r.handle} · {r.category.replace('_',' ')}</h3>{r.due_at&&<p className={new Date(r.due_at)<new Date()?'form-error':'muted small'}>Act by {new Date(r.due_at).toLocaleString()}{r.auto_hidden?' · hidden automatically until reviewed':''}</p>}<p>{r.details?.introduction}</p><p>{r.reason}</p><button disabled={action.busy} onClick={()=>void action.run(async()=>{await memberAPI('/api/matrimony/moderation','POST',{report:r.id,hide:true});await load();})}>Hide profile and photos</button><button disabled={action.busy} onClick={()=>void action.run(async()=>{await memberAPI('/api/matrimony/moderation','POST',{report:r.id,hide:false});await load();})}>{'Dismiss report'}{''}</button></article>)}{!reports.length&&<p>No open profile reports.</p>}<Feedback {...action}/></section>;
 }
 
 type Pending={account_id:string;handle:string;display_name:string|null;created_at:string;photos:string[]};

@@ -23,11 +23,14 @@ function Select({ field, value, onChange, label }: { field: string; value?: stri
 export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
   const t = useT();
   const [d, setD] = useState<Details>(emptyBiodata), [photos, setPhotos] = useState<MatrimonyPhoto[]>([]);
-  const [active, setActive] = useState(false), [consent, setConsent] = useState(false), [horoscope, setHoroscope] = useState(false);
+  const [active, setActive] = useState(false), [horoscope, setHoroscope] = useState(false);
+  // Separate, unticked consents (DPDP Act): publish, marriage intent, community details and photos.
+  const [consents, setConsents] = useState<Record<string, boolean>>({ publish: false, intent: false, community_details: false, photos: false });
   const [me, setMe] = useState<MyProfile>(), [birthPlace, setBirthPlace] = useState<Place>(), [msg, setMsg] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [push, setPush] = useState(false), [selfie, setSelfie] = useState<File | null>(null), [selfieConsent, setSelfieConsent] = useState(false);
   async function load() {
-    const [rows, ph, account] = await Promise.all([memberAPI<MyProfile[]>('/api/matrimony/me'), memberAPI<MatrimonyPhoto[]>('/api/matrimony/photos'), memberAPI<{ birth_place: { name: string; lat: number; lon: number; tz: string } | null }>('/api/me')]);
+    const [rows, ph, account, given] = await Promise.all([memberAPI<MyProfile[]>('/api/matrimony/me'), memberAPI<MatrimonyPhoto[]>('/api/matrimony/photos'), memberAPI<{ birth_place: { name: string; lat: number; lon: number; tz: string } | null }>('/api/me'), memberAPI<{ purpose: string; withdrawn_at: string | null }[]>('/api/matrimony/consents').catch(() => [])]);
+    setConsents(c => ({ ...c, ...Object.fromEntries(given.map(g => [g.purpose, !g.withdrawn_at])) }));
     const p = rows[0];
     if (p) { setMe(p); setActive(p.active); setHoroscope(p.horoscope_visible); setD({ ...emptyBiodata, ...p.details, social_links: p.details.social_links || [] }); }
     setPhotos(ph);
@@ -41,8 +44,8 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
   const text = (k: keyof Details, l: string, max: number, rows = 1) => <label className="field"><span>{l}</span>{rows > 1 ? <textarea maxLength={max} rows={rows} value={(d[k] as string) ?? ''} onChange={e => set({ [k]: e.target.value })} /> : <input maxLength={max} value={(d[k] as string) ?? ''} onChange={e => set({ [k]: e.target.value })} />}</label>;
   return (
     <form className="mat-editor" onSubmit={e => { e.preventDefault(); void act(async () => {
-      await memberAPI('/api/matrimony/me', 'PUT', { active, consent, horoscope, details: cleanBiodata(d), photo_ids: photos.filter(p => p.published).map(p => p.id) });
-      setConsent(false); setMsg(active ? (me?.hidden ? 'Saved; the profile is still hidden by moderation.' : 'Profile saved and discoverable.') : 'Saved privately. Discovery is paused.'); onSaved(); await load();
+      await memberAPI('/api/matrimony/me', 'PUT', { active, consents: { ...consents, horoscope }, details: cleanBiodata(d), photo_ids: consents.photos ? photos.filter(p => p.published).map(p => p.id) : [] });
+      setMsg(active ? (me?.hidden ? 'Saved; the profile is still hidden by moderation.' : 'Profile saved and discoverable.') : 'Saved privately. Discovery is paused.'); onSaved(); await load();
     }); }}>
       <section className="card mat-progress" aria-label={t('Profile completeness')}>
         <div className="mat-progress-row"><b>{t('Profile completeness')}: {pct}%</b><div className="meter" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: pct + '%' }} /></div></div>
@@ -53,6 +56,7 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
       <section className="card"><h3>About</h3><div className="grid-2">
         {text('display_name', 'Display name', 100)}
         <label className="field"><span>Profile for</span><select value={d.profile_kind} onChange={e => set({ profile_kind: e.target.value })}><option value="person">A person seeking a partner</option><option value="bride">Bride</option><option value="groom">Groom</option></select></label>
+        <label className="field"><span>Looking for</span><select value={d.seeking ?? ''} onChange={e => set({ seeking: e.target.value })}><option value="">{d.profile_kind === 'bride' ? 'A groom' : d.profile_kind === 'groom' ? 'A bride' : 'Anyone'} (usual)</option><option value="bride">A bride</option><option value="groom">A groom</option><option value="person">A person</option><option value="any">Anyone</option></select></label>
         <div className="field-wide">{text('introduction', 'Introduction', 1000, 3)}</div>
         <label className="field"><span>{t('Height')} (cm)</span><input type="number" min={120} max={230} value={d.height_cm || ''} onChange={e => set({ height_cm: Number(e.target.value) || 0 })} /></label>
         <Select field="marital_status" label={t('Marital status')} value={d.marital_status} onChange={v => set({ marital_status: v })} />
@@ -80,8 +84,8 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
         <div className="field-wide">{text('family_about', 'About the family', 1000, 3)}</div>
         {text('hobbies', 'Hobbies and interests', 500, 2)}
         {text('values', 'Values that matter to you', 500, 2)}
-        <label className="field"><span>Partner age from</span><input type="number" min={18} max={100} value={d.min_age} onChange={e => set({ min_age: +e.target.value })} /></label>
-        <label className="field"><span>to</span><input type="number" min={18} max={100} value={d.max_age} onChange={e => set({ max_age: +e.target.value })} /></label>
+        <label className="field"><span>Partner age from</span><input type="number" min={21} max={100} value={d.min_age} onChange={e => set({ min_age: +e.target.value })} /></label>
+        <label className="field"><span>to</span><input type="number" min={21} max={100} value={d.max_age} onChange={e => set({ max_age: +e.target.value })} /></label>
         <label className="field field-wide"><span>Social profile links (optional, one per line)</span><textarea rows={2} value={(d.social_links || []).join('\n')} onChange={e => set({ social_links: e.target.value.split('\n') })} placeholder="https://…" /></label>
       </div></section>
 
@@ -115,8 +119,12 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
 
       <section className="card mat-publish"><h3>Visibility</h3>
         {me?.hidden && <p role="status">Your profile is hidden by moderation. Editing does not restore visibility.</p>}
-        <label className="consent"><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} /> <span>Make my profile discoverable to eligible members</span></label>
-        {active && <label className="consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> <span>I am an adult, these details are accurate, and I consent to sharing them with participating members.</span></label>}
+        <label className="consent"><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} /> <span>Make my profile discoverable to eligible members (21 and over)</span></label>
+        {active && <fieldset className="mat-consents"><legend>Before your profile is shown, please confirm each of these. You can withdraw any of them here at any time.</legend>
+          {([['intent', 'I am seeking marriage, I am 21 or over, and these details are true.', true], ['publish', 'Show my profile to eligible members.', true], ['community_details', 'Show my religion, community and mother tongue on my profile.', false], ['photos', 'Show my published photos to eligible members.', false]] as [string, string, boolean][]).map(([k, l, req]) =>
+            <label key={k} className="consent"><input type="checkbox" required={req} checked={!!consents[k]} onChange={e => setConsents(c => ({ ...c, [k]: e.target.checked }))} /> <span>{l}{req ? '' : ' (optional)'}</span></label>)}
+          <p className="muted small">Horoscope matching is set above. Your birth date, time and place are never shown. <a href="#matrimony/safety">Privacy, grievances and safety →</a></p>
+        </fieldset>}
         <button className="primary" disabled={busy}>{t('Save profile')}</button>
         {msg && <p role="status" className="good-text">{msg}</p>}
         {error && <p role="alert" className="form-error">{error}</p>}

@@ -7,9 +7,9 @@ export type Biodata = {
  display_name:string; profile_kind:string; introduction:string; city:string;
  occupation:string; education:string; languages:string; timeline:string; children:string;
  relocation:string; lifestyle:string; values:string; hobbies:string; family_about:string;
- social_links:string[]; min_age:number; max_age:number;
+ social_links:string[]; min_age:number; max_age:number; seeking?:string;
 };
-export const emptyBiodata:Biodata={display_name:'',profile_kind:'person',introduction:'',city:'',occupation:'',education:'',languages:'',timeline:'',children:'',relocation:'',lifestyle:'',values:'',hobbies:'',family_about:'',social_links:[],min_age:18,max_age:70};
+export const emptyBiodata:Biodata={display_name:'',profile_kind:'person',introduction:'',city:'',occupation:'',education:'',languages:'',timeline:'',children:'',relocation:'',lifestyle:'',values:'',hobbies:'',family_about:'',social_links:[],min_age:21,max_age:70};
 const fields = [
  ['display_name','Display name',100],['introduction','Introduction',1000],['city','City',100],
  ['occupation','Occupation',200],['education','Education',200],['languages','Languages',200],
@@ -24,13 +24,14 @@ export function BiodataFields({value,onChange}:{value:Biodata;onChange:(value:Bi
   <Field label="Profile type"><select value={value.profile_kind} onChange={e=>onChange({...value,profile_kind:e.target.value})}><option value="person">Person seeking a partner</option><option value="bride">Bride</option><option value="groom">Groom</option></select></Field>
   {fields.map(([key,label,max])=><Field key={key} label={label}><textarea maxLength={max} rows={max>200?3:1} value={value[key]} onChange={e=>onChange({...value,[key]:e.target.value})}/></Field>)}
   {selects.map(([key,label])=><Field key={key} label={label}><select value={(value as unknown as Record<string,string>)[key]??''} onChange={e=>onChange({...value,[key]:e.target.value})}><option value="">Not shared</option>{OPTIONS[key].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>)}
-  <Field label="Preferred minimum age"><input type="number" min={18} max={100} value={value.min_age} onChange={e=>onChange({...value,min_age:+e.target.value})}/></Field>
+  <Field label="Preferred minimum age"><input type="number" min={21} max={100} value={value.min_age} onChange={e=>onChange({...value,min_age:+e.target.value})}/></Field>
   <Field label="Preferred maximum age"><input type="number" min={18} max={100} value={value.max_age} onChange={e=>onChange({...value,max_age:+e.target.value})}/></Field>
   <Field label="Social profile links"><textarea rows={3} value={(value.social_links||[]).join('\n')} onChange={e=>onChange({...value,social_links:e.target.value.split('\n')})} placeholder="One HTTPS link per line"/></Field>
   <p className="small muted">Share only links the person has chosen to include. Links are self-declared.</p>
  </div>;
 }
-export const cleanBiodata=(value:Biodata):Biodata=>({...value,social_links:value.social_links.map(x=>x.trim()).filter(Boolean)});
+// Matrimony is 21+: older profiles saved with a lower minimum are raised on the next save.
+export const cleanBiodata=(value:Biodata):Biodata=>{const min_age=Math.max(21,value.min_age||21);return {...value,min_age,max_age:Math.max(min_age,value.max_age||70),social_links:value.social_links.map(x=>x.trim()).filter(Boolean)};};
 export type MatrimonyPhoto={id:string;alt:string;published?:boolean};
 export function PhotoGallery({photos,forOwner}:{photos:MatrimonyPhoto[];forOwner?:string}) {
  return <div className="biodata-gallery">{photos.map(p=><a key={p.id} href={`/api/matrimony/photos/${p.id}${forOwner?'?for='+encodeURIComponent(forOwner):''}`} target="_blank" rel="noopener noreferrer"><img loading="lazy" src={`/api/matrimony/photos/${p.id}${forOwner?'?for='+encodeURIComponent(forOwner):''}`} alt={p.alt||'Matrimony profile photo'}/></a>)}</div>;

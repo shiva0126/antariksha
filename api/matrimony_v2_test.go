@@ -89,7 +89,7 @@ func TestMatrimonyV2Journey(t *testing.T) {
 		check(request(u, "PUT", "/api/community/settings", map[string]any{"community": true, "birth_date": dob, "avatar": "sun", "interests": []string{"music"}}), 200)
 		check(request(u, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "horoscope": horoscope, "details": map[string]any{
 			"display_name": prefix, "profile_kind": kind, "city": city, "religion": "hindu", "mother_tongue": "kannada", "diet": diet,
-			"marital_status": "never_married", "timeline": "within_year", "height_cm": 170, "min_age": 18, "max_age": 60}}), 200)
+			"marital_status": "never_married", "timeline": "within_year", "height_cm": 170, "min_age": 21, "max_age": 60}}), 200)
 		return u
 	}
 	groom := newMember("rohan", "1994-11-02", "06:40", "groom", "Bengaluru", "vegetarian", bengaluru, true)
@@ -97,7 +97,7 @@ func TestMatrimonyV2Journey(t *testing.T) {
 	private := newMember("meera", "1997-03-03", "08:00", "bride", "Mysuru", "non_vegetarian", nil, false)
 
 	// Invalid structured values are rejected.
-	check(request(groom, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": map[string]any{"diet": "fish-only", "min_age": 18, "max_age": 60}}), 400)
+	check(request(groom, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": map[string]any{"diet": "fish-only", "min_age": 21, "max_age": 60}}), 400)
 	check(request(groom, "PUT", "/api/me/birth-place", map[string]any{"name": "Nowhere", "lat": 12, "lon": 77, "tz": "Mars/Base"}), 400)
 
 	type disc struct {
@@ -258,7 +258,7 @@ func TestMatrimonyV2Journey(t *testing.T) {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(w.Body.Bytes(), &photo)
-	check(request(bride, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "horoscope": true, "photo_ids": []string{photo.ID}, "details": map[string]any{"display_name": "ananya", "profile_kind": "bride", "city": "Bengaluru", "diet": "vegetarian", "min_age": 18, "max_age": 60}}), 200)
+	check(request(bride, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "horoscope": true, "photo_ids": []string{photo.ID}, "details": map[string]any{"display_name": "ananya", "profile_kind": "bride", "city": "Bengaluru", "diet": "vegetarian", "min_age": 21, "max_age": 60}}), 200)
 	check(upload(bride, "/api/matrimony/verification"), 200)
 	check(request(groom, "GET", "/api/matrimony/verifications", nil), 403)
 	pool.Exec(context.Background(), `UPDATE member_accounts SET role='moderator' WHERE id=$1`, private.id)

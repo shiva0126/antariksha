@@ -12,8 +12,11 @@ import (
 )
 
 type matrimonyDetails struct {
-	DisplayName  string   `json:"display_name"`
-	ProfileKind  string   `json:"profile_kind"`
+	DisplayName string `json:"display_name"`
+	ProfileKind string `json:"profile_kind"`
+	// Seeking is who the member wants to see: bride, groom, person or any.
+	// Empty means the usual pairing for brides and grooms.
+	Seeking      string   `json:"seeking,omitempty"`
 	Introduction string   `json:"introduction"`
 	City         string   `json:"city"`
 	Occupation   string   `json:"occupation"`
@@ -79,6 +82,7 @@ func (s *Server) matrimonyRoutes() {
 	s.delegateRoutes()
 	s.biodataRoutes()
 	s.matrimonyV2Routes()
+	s.matrimonyDatingRoutes()
 	s.memberRoute("GET /api/matrimony/me", s.matrimonyMe)
 	s.memberRoute("PUT /api/matrimony/me", s.saveMatrimony)
 	s.memberRoute("POST /api/matrimony/explanation/{peer}", s.matrimonyExplanation)
@@ -151,10 +155,13 @@ func (s *Server) matrimonyMe(w http.ResponseWriter, r *http.Request, id string) 
  FROM matrimony_profiles p JOIN member_accounts a ON a.id=p.account_id WHERE p.account_id=$1`, id)
 }
 func validMatrimonyDetails(d matrimonyDetails) bool {
-	if d.MinAge < 18 || d.MaxAge < d.MinAge || d.MaxAge > 100 || len(d.DisplayName) > 100 || len(d.Introduction) > 1000 || len(d.Values) > 500 || len(d.Hobbies) > 500 || len(d.FamilyAbout) > 1000 || len(d.City) > 100 || len(d.Occupation) > 200 || len(d.Education) > 200 || len(d.Languages) > 200 || len(d.Timeline) > 100 || len(d.Children) > 100 || len(d.Relocation) > 100 || len(d.Lifestyle) > 200 || len(d.SocialLinks) > 5 {
+	if d.MinAge < matrimonyMinAge || d.MaxAge < d.MinAge || d.MaxAge > 100 || len(d.DisplayName) > 100 || len(d.Introduction) > 1000 || len(d.Values) > 500 || len(d.Hobbies) > 500 || len(d.FamilyAbout) > 1000 || len(d.City) > 100 || len(d.Occupation) > 200 || len(d.Education) > 200 || len(d.Languages) > 200 || len(d.Timeline) > 100 || len(d.Children) > 100 || len(d.Relocation) > 100 || len(d.Lifestyle) > 200 || len(d.SocialLinks) > 5 {
 		return false
 	}
 	if d.ProfileKind != "" && d.ProfileKind != "bride" && d.ProfileKind != "groom" && d.ProfileKind != "person" {
+		return false
+	}
+	if d.Seeking != "" && d.Seeking != "bride" && d.Seeking != "groom" && d.Seeking != "person" && d.Seeking != "any" {
 		return false
 	}
 	if len(d.Region) > 100 || len(d.Community) > 100 || (d.HeightCm != 0 && (d.HeightCm < 120 || d.HeightCm > 230)) {
@@ -180,19 +187,35 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 		Horoscope bool             `json:"horoscope"`
 		Details   matrimonyDetails `json:"details"`
 		PhotoIDs  []string         `json:"photo_ids"`
+		// Consents, one per purpose (publish, intent, community_details,
+		// horoscope, photos); older clients send only consent and horoscope.
+		Consents map[string]bool `json:"consents"`
 	}
 	if !memberInput(w, r, &in) {
 		return
 	}
-	if in.Active && (!in.Consent || !s.adultCommunity(w, r, id)) {
-		if !in.Consent {
-			problem(w, 400, fmt.Errorf("explicit publishing consent required"))
+	if in.Consents == nil {
+		in.Consents = map[string]bool{"publish": in.Consent, "intent": in.Consent, "community_details": in.Consent, "horoscope": in.Horoscope, "photos": in.Consent}
+	}
+	for k := range in.Consents {
+		if !consentPurposes[k] {
+			problem(w, 400, fmt.Errorf("unknown consent %q", k))
+			return
+		}
+	}
+	in.Horoscope = in.Consents["horoscope"]
+	if v, ok := in.Consents["photos"]; ok && !v {
+		in.PhotoIDs = []string{} // no photo consent: nothing is published
+	}
+	if in.Active && (!in.Consents["publish"] || !in.Consents["intent"] || !s.adultMatrimony(w, r, id)) {
+		if !in.Consents["publish"] || !in.Consents["intent"] {
+			problem(w, 400, fmt.Errorf("to publish, confirm that you are seeking marriage and agree to publish your profile"))
 		}
 		return
 	}
 	d := in.Details
 	if !validMatrimonyDetails(d) || len(in.PhotoIDs) > 6 {
-		problem(w, 400, fmt.Errorf("check profile lengths and age preferences (18–100)"))
+		problem(w, 400, fmt.Errorf("check profile lengths and age preferences (21–100)"))
 		return
 	}
 	raw, _ := json.Marshal(d)
@@ -219,6 +242,12 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `INSERT INTO matrimony_profiles(account_id,active,details,horoscope_visible) VALUES($1,$2,$3,$4) ON CONFLICT(account_id) DO UPDATE SET active=$2,details=$3,horoscope_visible=$4,updated_at=now()`, id, in.Active, raw, in.Horoscope)
 	}
+	if err == nil {
+		err = recordConsents(r.Context(), tx, id, in.Consents)
+	}
+	if err == nil && in.Active {
+		_, err = tx.Exec(r.Context(), `INSERT INTO member_ip_log(account_id,event,ip) SELECT $1,'matrimony_publish',$2 WHERE NOT EXISTS(SELECT 1 FROM member_ip_log WHERE account_id=$1 AND event='matrimony_publish' AND ip=$2)`, id, clientIP(r))
+	}
 	if err != nil || tx.Commit(r.Context()) != nil {
 		problem(w, 500, fmt.Errorf("profile could not be saved"))
 		return
@@ -229,7 +258,8 @@ func (s *Server) saveMatrimony(w http.ResponseWriter, r *http.Request, id string
 const dailyInterestLimit = 20
 
 func (s *Server) matrimonyInterests(w http.ResponseWriter, r *http.Request, id string) {
-	s.memberRows(w, r, `SELECT a.id,a.handle,COALESCE(p.details->>'display_name','') display_name,c.avatar,c.accent,i.sender=$1 outgoing,i.status,i.note,i.created_at,
+	s.memberRows(w, r, `SELECT a.id,a.handle,COALESCE(p.details->>'display_name','') display_name,c.avatar,c.accent,i.sender=$1 outgoing,i.status,i.note,i.created_at,i.expires_at,
+ (SELECT count(*) FROM member_messages m WHERE m.sender=a.id AND m.recipient=$1 AND m.read_at IS NULL) unread,
  (SELECT max(m.created_at) FROM member_messages m WHERE (m.sender=$1 AND m.recipient=a.id) OR (m.sender=a.id AND m.recipient=$1)) last_message
  FROM matrimony_interests i JOIN member_accounts a ON a.id=CASE WHEN i.sender=$1 THEN i.recipient ELSE i.sender END
  LEFT JOIN matrimony_profiles p ON p.account_id=a.id LEFT JOIN member_settings c ON c.account_id=a.id
@@ -246,7 +276,7 @@ func (s *Server) matrimonyInterestAction(w http.ResponseWriter, r *http.Request,
 	}
 	switch in.Action {
 	case "send":
-		if !s.adultCommunity(w, r, id) {
+		if !s.adultMatrimony(w, r, id) {
 			return
 		}
 		in.Note = strings.TrimSpace(in.Note)
@@ -254,17 +284,12 @@ func (s *Server) matrimonyInterestAction(w http.ResponseWriter, r *http.Request,
 			problem(w, 400, fmt.Errorf("keep the note under 300 characters"))
 			return
 		}
-		// A daily budget limits mass messaging; real interest is individual.
-		var sent int
-		if s.membersDB().QueryRow(r.Context(), `SELECT count(*) FROM matrimony_interests WHERE sender=$1 AND created_at>now()-interval '1 day'`, id).Scan(&sent) != nil || sent >= dailyInterestLimit {
-			problem(w, 429, fmt.Errorf("you can send %d interests a day; please try again tomorrow", dailyInterestLimit))
-			return
-		}
-		s.memberExec(w, r, `INSERT INTO matrimony_interests(sender,recipient,note) SELECT $1,$2,$3 WHERE matrimony_visible($2,$1) ON CONFLICT(sender,recipient) DO UPDATE SET status=CASE WHEN matrimony_interests.status='declined' THEN 'declined' ELSE matrimony_interests.status END`, id, in.Target, in.Note)
+		s.sendInterest(w, r, id, in.Target, in.Note)
+		return
 	case "accept":
-		s.memberExec(w, r, `UPDATE matrimony_interests SET status='accepted' WHERE recipient=$1 AND sender=$2 AND status='pending' AND matrimony_visible($2,$1)`, id, in.Target)
+		s.memberExec(w, r, `UPDATE matrimony_interests SET status='accepted',responded_at=now() WHERE recipient=$1 AND sender=$2 AND status='pending' AND matrimony_visible($2,$1)`, id, in.Target)
 	case "decline":
-		s.memberExec(w, r, `UPDATE matrimony_interests SET status='declined' WHERE recipient=$1 AND sender=$2`, id, in.Target)
+		s.memberExec(w, r, `UPDATE matrimony_interests SET status='declined',responded_at=now() WHERE recipient=$1 AND sender=$2`, id, in.Target)
 	case "unmatch":
 		s.memberExec(w, r, `UPDATE matrimony_interests SET status='declined' WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)`, id, in.Target)
 	default:
@@ -282,7 +307,8 @@ func (s *Server) memberMessages(w http.ResponseWriter, r *http.Request, id strin
 		problem(w, 403, fmt.Errorf("mutual acceptance required"))
 		return
 	}
-	s.memberRows(w, r, `SELECT * FROM (SELECT id,body,created_at,sender=$1 mine FROM member_messages WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1) ORDER BY id DESC LIMIT 100) recent ORDER BY id`, id, peer)
+	_, _ = s.membersDB().Exec(r.Context(), `UPDATE member_messages SET read_at=now() WHERE sender=$2 AND recipient=$1 AND read_at IS NULL`, id, peer)
+	s.chatMessages(w, r, id, peer)
 }
 func (s *Server) sendMemberMessage(w http.ResponseWriter, r *http.Request, id string) {
 	peer := r.PathValue("peer")

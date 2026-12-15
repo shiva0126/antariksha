@@ -122,3 +122,18 @@
   .biodata-sheet { border-radius: 0; padding: 0; break-after: page; }
   .biodata-sheet:last-child { break-after: auto; }
 }
+
+/* Dating-style discovery */
+.mat-picks { display: grid; gap: 12px; max-width: 720px; }
+.mat-picks-head { display: grid; gap: 2px; }
+.mat-picks-nav { display: flex; justify-content: space-between; gap: 8px; }
+.mat-picks-done { display: grid; gap: 8px; }
+.mat-likes { display: grid; gap: 12px; }
+.mat-like { display: grid; gap: 6px; }
+.mat-match { display: grid; gap: 10px; }
+.mat-caution { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--c-warning-line, #b7791f); background: var(--c-warning-soft, #2b2110); color: var(--c-text); font-size: var(--fs-13, 13px); }
+.mat-read { color: var(--c-info, #67e8f9); }
+.mat-unread { margin-left: 6px; }
+.mat-consents { display: grid; gap: 8px; border: 1px solid var(--c-line-strong); border-radius: 10px; padding: 12px; }
+.mat-consents legend { padding: 0 4px; }
+.mat-report-reasons { display: grid; gap: 6px; border: 0; padding: 0; margin: 0 0 8px; }

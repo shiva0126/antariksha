@@ -106,9 +106,9 @@ type memberCredentials struct {
 	// as precise.  It defaults to exact for existing and newly registered
 	// accounts, but can be corrected later from the private profile.
 	BirthTimeAccuracy string `json:"birth_time_accuracy"`
-	Password  string `json:"password"`
-	Code      string `json:"code"`
-	Consent   bool   `json:"consent"`
+	Password          string `json:"password"`
+	Code              string `json:"code"`
+	Consent           bool   `json:"consent"`
 	// Optional at registration: a display name and the birthplace that
 	// completes the kundali.
 	Name       string      `json:"name"`
@@ -218,6 +218,10 @@ func (s *Server) registerMember(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	_, err = tx.Exec(r.Context(), `INSERT INTO member_accounts(id,handle,password_hash,consent_version,email,birth_date,birth_time,birth_time_accuracy,birth_place,profile) VALUES($1,$2,$3,'private-profile-v2',$4,$5,$6,$7,$8,$9)`, id, in.Handle, string(hash), in.Email, dob, birthTime, in.BirthTimeAccuracy, placeRaw, profileRaw)
+	if err == nil {
+		// Kept for the account's life plus a year (matrimonial-site advisory).
+		_, err = tx.Exec(r.Context(), `INSERT INTO member_ip_log(account_id,event,ip) VALUES($1,'register',$2)`, id, clientIP(r))
+	}
 	if err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {

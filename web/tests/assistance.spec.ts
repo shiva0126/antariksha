@@ -11,7 +11,7 @@ test('owner grants family assistance, helper suggests, owner revokes',async({pag
    const r=requests[i];expect((await r.post(base+'/api/auth/register',{headers,data:{email:`helper_${Date.now()}_${i}@example.com`,password:'family-assistance-password',birth_date:'1996-05-14',birth_time:'10:15',consent:true}})).status()).toBe(201);
    members.push(await(await r.get(base+'/api/me')).json());
    expect((await r.put(base+'/api/community/settings',{headers,data:{community:true,birth_date:'1996-05-14',avatar:'sun',accent:'#d6b467',interests:['hiking'],public_bio:'I like hiking'}})).status()).toBe(200);
-   expect((await r.put(base+'/api/matrimony/me',{headers,data:{active:true,consent:true,details:{introduction:'Interested in shared adventures',min_age:18,max_age:70}}})).status()).toBe(200);
+   expect((await r.put(base+'/api/matrimony/me',{headers,data:{active:true,consent:true,details:{introduction:'Interested in shared adventures',min_age:21,max_age:70}}})).status()).toBe(200);
   }
   await page.request.post('/api/families',{headers,data:{name:'Assistance family'}});
   const families=await(await page.request.get('/api/families')).json();const group=families[0].id;

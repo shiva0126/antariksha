@@ -34,7 +34,7 @@ func (s *Server) RunAlerts(ctx context.Context) {
 	}
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
-	var lastTransit time.Time
+	var lastTransit, lastHousekeeping time.Time
 	for {
 		// Slow sign changes for opted-in members, checked every six hours a
 		// week ahead; each member gets each event once.
@@ -46,6 +46,13 @@ func (s *Server) RunAlerts(ctx context.Context) {
 				if n > 0 {
 					s.logger.Info("transit alerts queued", "count", n)
 				}
+			}
+		}
+		if time.Since(lastHousekeeping) > time.Hour {
+			if err := s.matrimonyHousekeeping(ctx); err != nil {
+				s.logger.Error("matrimony housekeeping", "error", err)
+			} else {
+				lastHousekeeping = time.Now()
 			}
 		}
 		if n, err := s.deliverAlerts(ctx); err != nil {

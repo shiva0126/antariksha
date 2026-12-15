@@ -153,7 +153,7 @@ func TestCommunityAccessMatrix(t *testing.T) {
 
 	// Matched-only messaging and revocation, followed by block propagation.
 	for _, u := range []user{a, b, c} {
-		expect(request(u, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{Introduction: "Hello", MinAge: 18, MaxAge: 60}}), 200)
+		expect(request(u, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{Introduction: "Hello", MinAge: 21, MaxAge: 60}}), 200)
 	}
 	// Helpers require owner grant, adult community participation, shared family
 	// membership and explicit acceptance. They never inherit message access.
@@ -182,7 +182,7 @@ func TestCommunityAccessMatrix(t *testing.T) {
 	if strings.Contains(request(a, "GET", "/api/matrimony/shortlist", nil).Body.String(), "Shared hiking interest") {
 		t.Fatal("ineligible candidate still visible")
 	}
-	expect(request(c, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{MinAge: 18, MaxAge: 60}}), 200)
+	expect(request(c, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{MinAge: 21, MaxAge: 60}}), 200)
 	if _, err = pool.Exec(context.Background(), `UPDATE matrimony_delegates SET expires_at=now()-INTERVAL '1 second' WHERE owner=$1 AND delegate=$2`, a.id, b.id); err != nil {
 		t.Fatal(err)
 	}

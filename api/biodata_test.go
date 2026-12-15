@@ -68,7 +68,7 @@ func TestBiodataConsentAndPhotoAccess(t *testing.T) {
 		users = append(users, u)
 		defer pool.Exec(context.Background(), `DELETE FROM member_accounts WHERE id=$1`, u.id)
 		check(request(u, "PUT", "/api/community/settings", map[string]any{"community": true, "birth_date": "1996-01-01", "avatar": "sun"}), 200)
-		check(request(u, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{MinAge: 18, MaxAge: 70}}), 200)
+		check(request(u, "PUT", "/api/matrimony/me", map[string]any{"active": true, "consent": true, "details": matrimonyDetails{MinAge: 21, MaxAge: 70}}), 200)
 	}
 	a, b, c := users[0], users[1], users[2]
 	explanationPath := "/api/matrimony/explanation/" + b.id
@@ -88,7 +88,7 @@ func TestBiodataConsentAndPhotoAccess(t *testing.T) {
 	if _, err = pool.Exec(context.Background(), `UPDATE member_accounts SET role='moderator' WHERE id=$1`, c.id); err != nil {
 		t.Fatal(err)
 	}
-	details := matrimonyDetails{DisplayName: "Family prepared bride", ProfileKind: "bride", Education: "Engineering", MinAge: 18, MaxAge: 70, SocialLinks: []string{"https://www.linkedin.com/in/example"}}
+	details := matrimonyDetails{DisplayName: "Family prepared bride", ProfileKind: "bride", Education: "Engineering", MinAge: 21, MaxAge: 70, SocialLinks: []string{"https://www.linkedin.com/in/example"}}
 	check(request(a, "POST", "/api/matrimony/drafts", map[string]any{"details": details, "relationship": "parent", "consent": false}), 400)
 	w := request(a, "POST", "/api/matrimony/drafts", map[string]any{"details": details, "relationship": "parent", "consent": true})
 	check(w, 201)

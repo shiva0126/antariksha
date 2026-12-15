@@ -130,11 +130,13 @@ func (s *Server) matrimonyPhoto(w http.ResponseWriter, r *http.Request, id strin
 		forOwner = id
 	}
 	var data []byte
+	// Moderators see published photos for review without being a match.
+	moderator := s.isModerator(r, id)
 	err := s.membersDB().QueryRow(r.Context(), `SELECT ph.data FROM matrimony_photos ph WHERE ph.id=$1 AND (
- ph.owner=$2 OR
+ ph.owner=$2 OR ($4 AND ph.draft_id IS NULL AND ph.published) OR
  (ph.draft_id IS NOT NULL AND EXISTS(SELECT 1 FROM matrimony_drafts d WHERE d.id=ph.draft_id AND d.recipient=$2 AND d.status='pending' AND NOT member_blocked(d.creator,$2))) OR
  (ph.draft_id IS NULL AND ph.published AND matrimony_visible(ph.owner,$3) AND NOT member_blocked(ph.owner,$2) AND ($2=$3 OR delegate_allowed($3,$2)))
- )`, r.PathValue("photo"), id, forOwner).Scan(&data)
+ )`, r.PathValue("photo"), id, forOwner, moderator).Scan(&data)
 	if err != nil {
 		problem(w, 404, fmt.Errorf("photo unavailable"))
 		return
@@ -263,26 +265,12 @@ func (s *Server) deleteBiodataDraft(w http.ResponseWriter, r *http.Request, id s
 	s.memberExec(w, r, `DELETE FROM matrimony_drafts WHERE id=$1 AND (creator=$2 OR recipient=$2)`, r.PathValue("draft"), id)
 }
 
-func (s *Server) reportMatrimony(w http.ResponseWriter, r *http.Request, id string) {
-	var in struct {
-		Reason string `json:"reason"`
-	}
-	if !memberInput(w, r, &in) {
-		return
-	}
-	if strings.TrimSpace(in.Reason) == "" || len(in.Reason) > 1000 {
-		problem(w, 400, fmt.Errorf("report reason required, up to 1000 characters"))
-		return
-	}
-	s.memberExec(w, r, `INSERT INTO matrimony_reports(reporter,subject,reason) SELECT $1,$2,$3 WHERE matrimony_visible($2,$1) AND NOT EXISTS(SELECT 1 FROM matrimony_reports WHERE reporter=$1 AND subject=$2 AND status='open')`, id, r.PathValue("subject"), in.Reason)
-}
-
 func (s *Server) matrimonyReports(w http.ResponseWriter, r *http.Request, id string) {
 	if !s.isModerator(r, id) {
 		problem(w, 403, fmt.Errorf("moderator access required"))
 		return
 	}
-	s.memberRows(w, r, `SELECT r.id,a.handle,r.reason,p.details,p.hidden FROM matrimony_reports r JOIN member_accounts a ON a.id=r.subject JOIN matrimony_profiles p ON p.account_id=r.subject WHERE r.status='open' ORDER BY r.id LIMIT 100`)
+	s.memberRows(w, r, `SELECT r.id,a.handle,r.reason,r.category,r.created_at,r.due_at,r.auto_hidden,p.details,p.hidden FROM matrimony_reports r JOIN member_accounts a ON a.id=r.subject LEFT JOIN matrimony_profiles p ON p.account_id=r.subject WHERE r.status='open' ORDER BY r.due_at NULLS LAST,r.id LIMIT 100`)
 }
 
 func (s *Server) moderateMatrimony(w http.ResponseWriter, r *http.Request, id string) {
@@ -297,5 +285,5 @@ func (s *Server) moderateMatrimony(w http.ResponseWriter, r *http.Request, id st
 	if !memberInput(w, r, &in) {
 		return
 	}
-	s.memberExec(w, r, `WITH reported AS (UPDATE matrimony_reports SET status=CASE WHEN $2 THEN 'hidden' ELSE 'dismissed' END WHERE id=$1 AND status='open' RETURNING subject), changed AS (UPDATE matrimony_profiles SET hidden=$2 WHERE account_id IN(SELECT subject FROM reported) RETURNING account_id) INSERT INTO member_audit(actor,action,subject) SELECT $3,'matrimony_moderation',account_id FROM changed`, in.Report, in.Hide, id)
+	s.memberExec(w, r, `WITH reported AS (UPDATE matrimony_reports SET status=CASE WHEN $2 THEN 'hidden' ELSE 'dismissed' END,resolved_at=now() WHERE id=$1 AND status='open' RETURNING subject), changed AS (UPDATE matrimony_profiles SET hidden=$2 WHERE account_id IN(SELECT subject FROM reported) RETURNING account_id) INSERT INTO member_audit(actor,action,subject) SELECT $3,'matrimony_moderation',account_id FROM changed`, in.Report, in.Hide, id)
 }

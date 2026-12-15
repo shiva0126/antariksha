@@ -8,7 +8,7 @@
 # leaves the site and the shell responsive (an unlimited run once pushed the
 # load past 80 and stalled WSL):
 #   systemd-run --user --unit astrisk-train --working-directory="$PWD" \
-#     -p MemoryMax=3G -p MemorySwapMax=512M -p CPUQuota=300% -p Nice=19 -p IOSchedulingClass=idle \
+#     -p MemoryMax=4G -p MemorySwapMax=1G -p CPUQuota=200% -p Nice=19 -p IOSchedulingClass=idle \
 #     scripts/train-local.sh 480
 set -euo pipefail
 cd "$(dirname "$0")/.."

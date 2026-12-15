@@ -14,7 +14,7 @@ func (s *Server) requireAccount(next http.Handler) http.Handler {
 			public := r.URL.Path == "/api/auth/register" || r.URL.Path == "/api/auth/login" || r.URL.Path == "/api/auth/recover"
 			public = public || r.URL.Path == "/api/auth/options" || r.URL.Path == "/api/auth/email/reset-request" || r.URL.Path == "/api/auth/email/reset" || r.URL.Path == "/api/auth/email/verify"
 			// City search is public GeoNames data, needed for the birthplace at sign-up.
-			public = public || r.URL.Path == "/api/places"
+			public = public || r.URL.Path == "/api/places" || r.URL.Path == "/api/grievance"
 			if !public {
 				if _, err := s.memberID(r); err != nil {
 					problem(w, 401, fmt.Errorf("please sign in to use Astrisk"))
