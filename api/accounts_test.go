@@ -72,3 +72,31 @@ func TestMemberIsolationAndSessionRevocation(t *testing.T) {
 		t.Fatal("deleted account session accepted")
 	}
 }
+
+func TestRegistrationAllowsAnUnknownBirthTimeWithoutInventingOne(t *testing.T) {
+	dsn := os.Getenv("ACCOUNT_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set ACCOUNT_TEST_DATABASE_URL to a migrated database")
+	}
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s := NewServer(nil, PostgresCache{Pool: pool}, nil)
+	handle := "unknown_time_" + randomToken()[:12]
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM member_accounts WHERE handle=$1`, handle) })
+	r := httptest.NewRequest("POST", "http://example.com/api/auth/register", strings.NewReader(`{"handle":"`+handle+`","email":"`+handle+`@example.com","birth_date":"1996-01-01","birth_time":"","birth_time_accuracy":"unknown","password":"test-password-long","consent":true}`))
+	r.Header.Set("Origin", "http://example.com")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 201 {
+		t.Fatalf("unknown-time registration: %d %s", w.Code, w.Body.String())
+	}
+	var timeValue *string
+	var accuracy string
+	if err := pool.QueryRow(context.Background(), `SELECT to_char(birth_time,'HH24:MI'),birth_time_accuracy FROM member_accounts WHERE handle=$1`, handle).Scan(&timeValue, &accuracy); err != nil || timeValue != nil || accuracy != "unknown" {
+		t.Fatalf("stored birth time=%v accuracy=%q err=%v", timeValue, accuracy, err)
+	}
+}

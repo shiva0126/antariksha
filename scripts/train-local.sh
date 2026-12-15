@@ -25,7 +25,7 @@ systemctl --user stop astrisk-llm.service 2>/dev/null || true
 # template the model was trained with) and run the prediction sample on it.
 score() {
   LD_LIBRARY_PATH=$LLM/llama-b11443 $LLM/llama-b11443/llama-server -m "$1" \
-    --host 127.0.0.1 --port 18094 -c 4096 -np 1 -t 3 --jinja --reasoning-budget 0 --alias "$2" >"$OUT/server-$2.log" 2>&1 &
+    --host 127.0.0.1 --port 18094 -c 4096 -np 1 -t 2 --jinja --reasoning-budget 0 --alias "$2" >"$OUT/server-$2.log" 2>&1 &
   local srv=$!
   for _ in $(seq 1 120); do curl -sf -m 2 http://127.0.0.1:18094/health >/dev/null && break; sleep 1; done
   bin/llmdata evalpredict -n "$SAMPLE" -base http://127.0.0.1:18094/v1 -model "$2" -out ".runtime/llm-data/evalpredict-$3.json" || true
@@ -38,7 +38,7 @@ if [ ! -s .runtime/llm-data/evalpredict-base.json ]; then
 fi
 
 log "train-local: predict stage, $MINUTES min"
-TRAIN_CHECKPOINTING=1 PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage predict --minutes "$MINUTES" --max-len 1300 --threads 3
+TRAIN_CHECKPOINTING=1 PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage predict --minutes "$MINUTES" --max-len 1300 --threads 2
 PYTHONPATH=.runtime/train-deps python3 training/train_cpu.py --stage merge
 
 log "train-local: converting to GGUF"

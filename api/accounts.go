@@ -167,16 +167,24 @@ func (s *Server) registerMember(w http.ResponseWriter, r *http.Request) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	address, addressErr := mail.ParseAddress(in.Email)
 	dob, dateErr := time.Parse("2006-01-02", in.BirthDate)
-	bt, timeErr := time.Parse("15:04", in.BirthTime)
 	if in.BirthTimeAccuracy == "" {
 		in.BirthTimeAccuracy = "exact"
 	}
-	if !in.Consent || addressErr != nil || address.Address != in.Email || len(in.Email) > 254 || dateErr != nil || timeErr != nil || dob.Year() < 1900 || dob.After(time.Now()) || len(in.Password) < 12 || len(in.Password) > 72 {
-		problem(w, 400, fmt.Errorf("enter a valid email, date of birth, birth time and a 12–72 byte password"))
-		return
-	}
 	if !validBirthTimeAccuracy(in.BirthTimeAccuracy) {
 		problem(w, 400, fmt.Errorf("choose whether the birth time is exact, approximate or unknown"))
+		return
+	}
+	var birthTime any
+	if in.BirthTime == "" && in.BirthTimeAccuracy == "unknown" {
+		birthTime = nil
+	} else if bt, err := time.Parse("15:04", in.BirthTime); err == nil {
+		birthTime = bt.Format("15:04")
+	} else {
+		problem(w, 400, fmt.Errorf("enter a valid birth time, or mark it unknown"))
+		return
+	}
+	if !in.Consent || addressErr != nil || address.Address != in.Email || len(in.Email) > 254 || dateErr != nil || dob.Year() < 1900 || dob.After(time.Now()) || len(in.Password) < 12 || len(in.Password) > 72 {
+		problem(w, 400, fmt.Errorf("enter a valid email, date of birth and a 12–72 byte password"))
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)
@@ -209,7 +217,7 @@ func (s *Server) registerMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), `INSERT INTO member_accounts(id,handle,password_hash,consent_version,email,birth_date,birth_time,birth_time_accuracy,birth_place,profile) VALUES($1,$2,$3,'private-profile-v2',$4,$5,$6,$7,$8,$9)`, id, in.Handle, string(hash), in.Email, dob, bt.Format("15:04"), in.BirthTimeAccuracy, placeRaw, profileRaw)
+	_, err = tx.Exec(r.Context(), `INSERT INTO member_accounts(id,handle,password_hash,consent_version,email,birth_date,birth_time,birth_time_accuracy,birth_place,profile) VALUES($1,$2,$3,'private-profile-v2',$4,$5,$6,$7,$8,$9)`, id, in.Handle, string(hash), in.Email, dob, birthTime, in.BirthTimeAccuracy, placeRaw, profileRaw)
 	if err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
