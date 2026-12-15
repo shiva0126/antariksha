@@ -24,7 +24,7 @@ export function NorthIndian({ chart, onSelect, selected }: ChartProps) {
   const asc = signIndex(chart.ascendant.longitude);
   const compact = useCompact();
   return (
-    <svg className={'chart-svg' + (compact ? ' compact' : '')} viewBox="0 0 620 620" role="img" aria-label="North Indian Kundali with fixed houses">
+    <svg className={'chart-svg' + (compact ? ' compact' : '')} viewBox="0 0 620 620" role="group" aria-label="North Indian Kundali with fixed houses">
       <rect x="10" y="10" width="600" height="600" className="c-frame" />
       <path d="M310 10L460 160L310 310L160 160Z" className="c-lagna" />
       <path d="M10 10L610 610M610 10L10 610M310 10L610 310L310 610L10 310Z" className="c-lines" />

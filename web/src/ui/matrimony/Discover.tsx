@@ -5,6 +5,7 @@ import { Avatar, memberAPI } from '../community/shared';
 import { PhotoGallery } from '../community/Biodata';
 import { Compare } from './Compare';
 import { ProfileExplanation } from '../match/Explanation';
+import { CommunityFilter } from './CommunityPicker';
 import { GRAHA, heightLabel, label, OPTIONS } from './options';
 import { displayName, REPORT_REASONS, type Candidate, type DiscoverResponse } from './types';
 
@@ -23,7 +24,7 @@ export function ProfileCard({ c, onChanged, onCompare }: { c: Candidate; onChang
     setInterestOpen(false); onChanged({ ...c, interest: r.matched ? 'accepted' : 'sent' });
   });
   const save = (kind: 'saved' | 'skipped' | 'clear') => act(async () => { await memberAPI('/api/matrimony/saved', 'POST', { target: c.id, kind }); onChanged({ ...c, saved: kind === 'clear' ? '' : kind }); });
-  const facts = [d.city, heightLabel(d.height_cm), label('religion', d.religion), label('mother_tongue', d.mother_tongue), label('diet', d.diet)].filter(Boolean);
+  const facts = [d.city, heightLabel(d.height_cm), label('religion', d.religion), d.community, label('mother_tongue', d.mother_tongue), label('diet', d.diet), d.caste_no_bar ? 'Caste no bar' : ''].filter(Boolean);
   const work = [d.occupation || label('occupation_category', d.occupation_category), d.education || label('education_level', d.education_level)].filter(Boolean);
   return (
     <article className="card mat-card" aria-label={displayName(c)}>
@@ -44,7 +45,7 @@ export function ProfileCard({ c, onChanged, onCompare }: { c: Candidate; onChang
         <details open={open} onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}>
           <summary>Full biodata</summary>
           <dl className="kv">
-            {([['Marital status', label('marital_status', d.marital_status)], ['Family type', label('family_type', d.family_type)], ['Income', label('income_band', d.income_band)], ['Marriage timeline', label('timeline', d.timeline)], ['Relocation', label('relocation', d.relocation)], ['Children', label('children', d.children)], ['Languages', d.languages], ['Community', d.community], ['Hobbies', d.hobbies], ['Values', d.values], ['About the family', d.family_about]] as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}
+            {([['Marital status', label('marital_status', d.marital_status)], ['Family type', label('family_type', d.family_type)], ['Income', label('income_band', d.income_band)], ['Marriage timeline', label('timeline', d.timeline)], ['Relocation', label('relocation', d.relocation)], ['Children', label('children', d.children)], ['Languages', d.languages], ['Community', [d.community, d.sub_community].filter(Boolean).join(', ')], ['Hobbies', d.hobbies], ['Values', d.values], ['About the family', d.family_about]] as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}
           </dl>
           {c.photos.length > 1 && <PhotoGallery photos={c.photos.slice(1)} />}
           {(d.social_links || []).map(link => <p key={link} className="small"><a href={link} target="_blank" rel="noopener noreferrer">Social profile (self-declared)</a></p>)}
@@ -122,6 +123,8 @@ export function Discover({ saved: savedSearch, horoscopeOn }: { saved: Record<st
         <div className="field-row"><label className="field"><span>{t('Age')} from</span><input type="number" min={21} max={100} value={filters.age_min ?? ''} onChange={e => set('age_min', e.target.value)} /></label>
           <label className="field"><span>to</span><input type="number" min={21} max={100} value={filters.age_max ?? ''} onChange={e => set('age_max', e.target.value)} /></label></div>
         <label className="field"><span>{t('City')}</span><input value={filters.city ?? ''} onChange={e => set('city', e.target.value)} placeholder="Any city" /></label>
+        <CommunityFilter value={filters.community ?? ''} onChange={v => set('community', v)} />
+        {filters.community && <label className="consent"><input type="checkbox" checked={filters.community_strict === '1'} onChange={e => set('community_strict', e.target.checked ? '1' : '')} /> <span>Leave out "caste no bar" profiles</span></label>}
         {FILTERS.map(([k, l]) => <label className="field" key={k}><span>{t(l)}</span><select value={filters[k] ?? ''} onChange={e => set(k, e.target.value)}><option value="">Any</option>{OPTIONS[k].map(([v, lab]) => <option key={v} value={v}>{lab}</option>)}</select></label>)}
         <fieldset className="mat-horo-filters" disabled={!horoscopeOn}>
           <legend>Horoscope {horoscopeOn ? '' : '(turn on horoscope matching in your profile)'}</legend>

@@ -82,6 +82,6 @@ function AuthenticatedApp() {
     return () => { sequence.current++; window.removeEventListener('antariksha-signed-out', expired); window.removeEventListener('focus', refresh); };
   }, []);
   if (loading) return <main className="login-screen"><p>Opening Astrisk…</p></main>;
-  if (!me) return <LoginPage onSignedIn={check} />;
+  if (!me) return <SettingsProvider><LoginPage onSignedIn={check} /></SettingsProvider>;
   return <SettingsProvider key={me.id}><SignedIn me={me} /></SettingsProvider>;
 }

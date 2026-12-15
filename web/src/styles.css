@@ -8,8 +8,8 @@
   --line: #22304a;
   --line-soft: #1a253a;
   --text: #e8e5dc;
-  --muted: #95a1b8;
-  --faint: #66728a;
+  --muted: var(--c-text-muted);
+  --faint: var(--c-text-faint);
   --gold: #d6b467;
   --gold-2: #a77d39;
   --cyan: #67e8f9;
@@ -237,23 +237,23 @@ main { flex: 1; }
 .chat-welcome .chips { margin-top: 16px; }
 .msg { display: flex; }
 .msg-user { justify-content: flex-end; }
-.msg-bubble { max-width: min(680px, 88%); border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.6; }
-.msg-bubble p { margin: 0 0 8px; color: inherit; font-size: 14px; }
+.msg-bubble { max-width: min(680px, 92%); border-radius: 14px; padding: 12px 16px; font-size: 16px; line-height: 1.65; }
+.msg-bubble p { margin: 0 0 8px; color: inherit; font-size: 16px; }
 .msg-bubble p:last-of-type { margin-bottom: 0; }
 .msg-user .msg-bubble { background: linear-gradient(135deg, #a77d39, #c9a55c); color: #1a1206; border-bottom-right-radius: 4px; font-weight: 500; }
 .msg-assistant .msg-bubble { background: #0a1020; border: 1px solid var(--line); color: #d9dfea; border-bottom-left-radius: 4px; }
 /* Ask Astrisk answers: plain answer first, technical details folded. */
 .answer { display: grid; gap: 6px; }
-.msg-bubble .answer-label { margin: 6px 0 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--c-accent); }
+.msg-bubble .answer-label { margin: 6px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--c-accent); }
 .msg-bubble .answer-label:first-child { margin-top: 0; }
-.msg-bubble .answer-short { font-size: 15px; color: var(--c-text); margin: 0; }
+.msg-bubble .answer-short { font-size: 17px; color: var(--c-text); margin: 0; }
 .answer-points { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .answer-points li::marker { color: var(--c-accent); }
 .answer-details { margin-top: 6px; border-top: 1px solid var(--c-line-soft); padding-top: 8px; }
 .answer-details summary { cursor: pointer; font-size: 13px; color: var(--c-text-muted); }
 .answer-details[open] summary { margin-bottom: 8px; }
-.msg-bubble .answer-details p { font-size: 13px; color: var(--c-text-muted); }
-.msg-bubble .answer-closing { margin-top: 4px; font-size: 12px; color: var(--c-text-muted); font-style: italic; }
+.msg-bubble .answer-details p { font-size: 14px; color: var(--c-text-muted); }
+.msg-bubble .answer-closing { margin-top: 4px; font-size: 13px; color: var(--c-text-muted); font-style: italic; }
 .answer-translated { margin-top: 8px; }
 .answer-translated .linklike { background: none; border: 0; padding: 0; color: var(--accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; }
 .sources { margin-top: 10px; font-size: 12px; color: var(--muted); }
@@ -551,3 +551,31 @@ fieldset.birth-fields legend { font-family: var(--serif); color: #e8cf93; font-s
 .overview-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .indicator-block { margin-top: 10px; }
 .indicator-block .overview-list { list-style: none; padding-left: 0; }
+
+
+/* ---- accessibility and Indian scripts (UI/UX audit, Dec 2026) ---------- */
+/* A visible focus ring everywhere keyboard focus lands. */
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible { outline: 2px solid var(--c-info); outline-offset: 2px; }
+.sb-row:focus-visible { outline: 2px solid var(--c-info); outline-offset: -2px; }
+svg [role="button"]:focus-visible, .c-planet:focus-visible { outline: none; paint-order: stroke; stroke: var(--c-info); stroke-width: 3px; font-weight: 700; }
+
+/* Fingers need 44px targets; mice keep the compact sizes. */
+@media (pointer: coarse) {
+  .ds-btn--sm, .ds-seg button, button.ds-chip, .chart-bar__switch select, .ghost.small, .icon-button, .chat-history li button, .login-links button { min-height: 44px; }
+  .login-links button, .link-button { padding-block: 10px; }
+}
+
+/* Comfortable line length for reading. */
+.ds-card p, .card p, .forecast-summary, .answer p, .library-plain { max-width: 72ch; }
+
+/* Indian scripts: no uppercase or letter-spacing (they break conjuncts),
+   taller lines and a 13px floor. */
+:lang(hi) , :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(bn) { line-height: 1.7; }
+:is(:lang(hi), :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(bn)) :is(.ds-kicker, .kicker, .ds-field__label, .field > span, .ds-stat__label, .answer-label, .ds-tab, .shell-nav a) { letter-spacing: 0; text-transform: none; }
+:is(:lang(hi), :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(bn)) :is(h1, h2, h3) { line-height: 1.35; }
+:is(:lang(hi), :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(bn)) :is(.small, .ds-small, .muted.small) { font-size: max(13px, 0.8125rem); }
+
+@media (forced-colors: active) { .ds-chip, .tag { border: 1px solid CanvasText; } }
+
+.chat-welcome .chip-more { border-style: dashed; }
+.msg-bubble .answer-points li { font-size: 16px; }

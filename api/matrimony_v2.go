@@ -299,9 +299,13 @@ type candidate struct {
 
 type discoverFilters struct {
 	Kind, City, Religion, MotherTongue, Diet, MaritalStatus, EducationLevel, Mangal, Sort string
-	AgeMin, AgeMax, Page                                                                  int
-	MinGuna                                                                               float64
-	Verified, Saved, ShowSkipped                                                          bool
+	// Communities: any of these (comma-separated); profiles marked "caste no
+	// bar" are included unless strict is set.
+	Communities                  []string
+	Strict                       bool
+	AgeMin, AgeMax, Page         int
+	MinGuna                      float64
+	Verified, Saved, ShowSkipped bool
 }
 
 func parseDiscoverFilters(q map[string][]string) discoverFilters {
@@ -314,6 +318,12 @@ func parseDiscoverFilters(q map[string][]string) discoverFilters {
 	num := func(k string) int { n, _ := strconv.Atoi(get(k)); return n }
 	f := discoverFilters{Kind: get("kind"), City: strings.ToLower(get("city")), Religion: get("religion"), MotherTongue: get("mother_tongue"), Diet: get("diet"), MaritalStatus: get("marital_status"), EducationLevel: get("education_level"), Mangal: get("mangal"), Sort: get("sort"), AgeMin: num("age_min"), AgeMax: num("age_max"), Page: num("page"), Verified: get("verified") == "1", Saved: get("saved") == "1", ShowSkipped: get("skipped") == "1"}
 	f.MinGuna, _ = strconv.ParseFloat(get("min_guna"), 64)
+	for _, c := range strings.Split(get("community"), ",") {
+		if c = strings.ToLower(strings.TrimSpace(c)); c != "" && len(f.Communities) < 20 {
+			f.Communities = append(f.Communities, c)
+		}
+	}
+	f.Strict = get("community_strict") == "1"
 	if f.Page < 0 {
 		f.Page = 0
 	}
@@ -420,7 +430,7 @@ func (s *Server) loadCandidates(ctx context.Context, owner, viewer string) (all 
 		_ = json.Unmarshal(details, &c.Details)
 		if !communityShown {
 			// Religion, community and mother tongue only with their consent.
-			c.Details.Religion, c.Details.Community, c.Details.MotherTongue = "", "", ""
+			c.Details.Religion, c.Details.Community, c.Details.SubCommunity, c.Details.MotherTongue = "", "", "", ""
 		}
 		_ = json.Unmarshal(photos, &c.Photos)
 		if len(place) > 0 {
@@ -473,6 +483,7 @@ func (s *Server) discoverFor(w http.ResponseWriter, r *http.Request, owner, view
 			f.Kind != "" && d.ProfileKind != f.Kind,
 			f.City != "" && strings.ToLower(d.City) != f.City,
 			f.Religion != "" && d.Religion != f.Religion,
+			len(f.Communities) > 0 && !communityMatch(d, f.Communities, f.Strict),
 			f.MotherTongue != "" && d.MotherTongue != f.MotherTongue,
 			f.Diet != "" && d.Diet != f.Diet,
 			f.MaritalStatus != "" && d.MaritalStatus != f.MaritalStatus,
@@ -516,9 +527,9 @@ func (s *Server) saveMatrimonySearch(w http.ResponseWriter, r *http.Request, id 
 	if !memberInput(w, r, &in) {
 		return
 	}
-	allowed := map[string]bool{"kind": true, "city": true, "religion": true, "mother_tongue": true, "diet": true, "marital_status": true, "education_level": true, "mangal": true, "sort": true, "age_min": true, "age_max": true, "min_guna": true, "verified": true}
+	allowed := map[string]bool{"community": true, "community_strict": true, "kind": true, "city": true, "religion": true, "mother_tongue": true, "diet": true, "marital_status": true, "education_level": true, "mangal": true, "sort": true, "age_min": true, "age_max": true, "min_guna": true, "verified": true}
 	for k, v := range in {
-		if !allowed[k] || len(v) > 100 {
+		if !allowed[k] || len(v) > 400 {
 			problem(w, 400, fmt.Errorf("invalid search field %q", k))
 			return
 		}
@@ -761,4 +772,17 @@ func (s *Server) reviewVerification(w http.ResponseWriter, r *http.Request, id s
 	s.memberExec(w, r, `WITH v AS (UPDATE matrimony_verifications SET photo=NULL,status=CASE WHEN $2 THEN 'approved' ELSE 'rejected' END,note=$3,reviewed_at=now(),reviewer=$4 WHERE account_id=$1 AND status='pending' RETURNING account_id),
  p AS (UPDATE matrimony_profiles SET verified_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE account_id IN (SELECT account_id FROM v) RETURNING account_id)
  INSERT INTO member_audit(actor,action,subject) SELECT $4,CASE WHEN $2 THEN 'verification_approved' ELSE 'verification_rejected' END,account_id FROM v`, account, in.Approve, in.Note, id)
+}
+
+// communityMatch: the profile's community is one of want (case-insensitive,
+// "Lingayat" also matching "Lingayat – Panchamasali"), or the profile says
+// caste no bar and the search is not strict.
+func communityMatch(d matrimonyDetails, want []string, strict bool) bool {
+	c := strings.ToLower(strings.TrimSpace(d.Community))
+	for _, w := range want {
+		if c != "" && (c == w || strings.HasPrefix(c, w+" ")) {
+			return true
+		}
+	}
+	return d.CasteNoBar && !strict
 }

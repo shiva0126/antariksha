@@ -246,6 +246,22 @@ func TestMatrimonyDatingFlow(t *testing.T) {
 		t.Fatalf("photo after a match: %d blurred=%q", w.Code, w.Header().Get("X-Photo-Blurred"))
 	}
 
+	// Community filter: a family name matches its sub-groups; "caste no bar"
+	// profiles are included unless the search is strict.
+	g3 := profile("groom", all)
+	g3["details"].(map[string]any)["community"] = "Lingayat – Panchamasali"
+	check(request(groom3, "PUT", "/api/matrimony/me", g3), 200)
+	g2 := profile("groom", all)
+	g2["details"].(map[string]any)["caste_no_bar"] = true
+	check(request(groom2, "PUT", "/api/matrimony/me", g2), 200)
+	body := check(request(bride2, "GET", "/api/matrimony/discover?community=lingayat", nil), 200)
+	if !strings.Contains(body, groom3.id) || !strings.Contains(body, groom2.id) || strings.Contains(body, groom.id) {
+		t.Fatalf("community filter: %s", body[:min(300, len(body))])
+	}
+	if body := check(request(bride2, "GET", "/api/matrimony/discover?community=lingayat&community_strict=1", nil), 200); strings.Contains(body, groom2.id) {
+		t.Fatal("strict community filter kept a caste-no-bar profile")
+	}
+
 	// The grievance contact is public.
 	if body := check(request(member{}, "GET", "/api/grievance", nil), 200); !strings.Contains(body, "2 hours") {
 		t.Fatal(body)

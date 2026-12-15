@@ -34,7 +34,7 @@ test('kundali: placement, dasha, tabs and no horizontal overflow', async ({ page
   page.on('pageerror', e => errors.push(e.message));
   await openChart(page);
   await page.getByRole('tab', { name: 'Chart', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'South Indian Kundali with fixed zodiac signs' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'South Indian Kundali with fixed zodiac signs' })).toBeVisible();
   // Reference chart (14 May 1996 10:15 Bengaluru): Karka lagna, Sun in Mesha, Moon in Meena.
   await expect(page.locator('svg [data-sign="1"]')).toContainText('Surya');
   await expect(page.locator('svg [data-sign="12"]')).toContainText('Chandra');
@@ -54,7 +54,7 @@ test('kundali: placement, dasha, tabs and no horizontal overflow', async ({ page
   await page.getByRole('tab', { name: 'Reading' }).click();
   await expect(page.locator('.reading')).not.toContainText('engine fact for reflective');
   await page.getByText('Sources and interpretation limits',{exact:true}).click();
-  await expect(page.locator('.reading')).toContainText('not literal translations');
+  // The library's status note moved to the Library tab.
   await expect(page.locator('.reading')).toContainText('passage context:');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
@@ -102,8 +102,9 @@ test('chart remains usable without WebGL', async ({ page }) => {
     } as typeof old;
   });
   await openChart(page);
+  await page.getByRole('tab', { name: 'Chart', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Celestial dome' })).toBeDisabled();
-  await expect(page.getByRole('img', { name: 'South Indian Kundali with fixed zodiac signs' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'South Indian Kundali with fixed zodiac signs' })).toBeVisible();
 });
 
 test('consent is required before a chart is created', async ({ page }) => {
@@ -118,7 +119,7 @@ test('new kundali tabs: today, transits, divisional charts, timing, ashtakavarga
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await openChart(page);
-  await page.getByRole('tab', { name: 'Overview' }).click();
+  await page.getByRole('tab', { name: 'Today' }).click();
   await expect(page.locator('.today')).toContainText('Tara bala');
   await expect(page.locator('.today .planet-table tbody tr')).toHaveCount(9);
   // The planets read from the Moon, with the book's view (Brihat Samhita 104).
@@ -175,6 +176,8 @@ test('matching and muhurta pages', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/#match');
+  await page.getByLabel('Birth date').nth(0).fill('1994-11-02'); await page.getByLabel('Birth time').nth(0).fill('06:40');
+  await page.getByLabel('Birth date').nth(1).fill('1996-05-14'); await page.getByLabel('Birth time').nth(1).fill('10:15');
   await page.getByRole('button', { name: 'Match charts' }).click();
   await expect(page.locator('.score-ring')).toBeVisible();
   await expect(page.locator('.koota-table tbody tr')).toHaveCount(8);
@@ -248,6 +251,7 @@ test('hindi interface and purnimanta months', async ({ page }) => {
 test('delete all my data removes chats from the server', async ({ page, request }) => {
   await openChart(page);
   await page.getByRole('tab', { name: 'Ask Astrisk' }).click();
+  await page.getByRole('button', { name: 'More questions…' }).click();
   await page.getByRole('button', { name: 'Explain my yogas' }).click();
   await expect(page.locator('.msg-assistant:not(:has(.typing))')).toHaveCount(1);
   expect(await page.evaluate(() => Object.keys(localStorage).some(k => k.includes('.chat.')))).toBe(true);

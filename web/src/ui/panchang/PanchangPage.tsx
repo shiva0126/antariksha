@@ -9,6 +9,16 @@ import { PlanetTable } from '../kundali/PlanetTable';
 import { PlaceSearch } from '../common/PlaceSearch';
 import { useT } from '../../i18n';
 import { defaultPlace, type Place } from '../common/places';
+import { accountBirth } from '../common/profiles';
+
+// The last place used for the panchang (this device), else the member's
+// birthplace, else the default.
+const PLACE_KEY = 'astrisk.panchang.place';
+function startPlace(): Place {
+  try { const p = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null'); if (p && typeof p.lat === 'number' && p.tz) return p; } catch { /* ignore */ }
+  const b = accountBirth()?.place;
+  return b ? { name: b.name, region: '', lat: b.lat, lon: b.lon, tz: b.tz } : defaultPlace;
+}
 import { DayDetails, FestivalChips } from './DayDetails';
 
 const todayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -18,9 +28,9 @@ const monthTitle = (ym: string) => new Date(ym + '-01T12:00:00Z').toLocaleDateSt
 
 export function PanchangPage({ mode, tabs }: { mode: 'day' | 'month'; tabs?: ReactNode }) {
   const t = useT();
-  const [place, setPlace] = useState<Place>(defaultPlace);
-  const [date, setDate] = useState(() => todayIn(defaultPlace.tz));
-  const [month, setMonth] = useState(() => todayIn(defaultPlace.tz).slice(0, 7));
+  const [place, setPlace] = useState<Place>(startPlace);
+  const [date, setDate] = useState(() => todayIn(place.tz));
+  const [month, setMonth] = useState(() => todayIn(place.tz).slice(0, 7));
   const [day, setDay] = useState<PanchangDay>(), [days, setDays] = useState<MonthDay[]>([]);
   const [time, setTime] = useState('12:00'), [chart, setChart] = useState<ChartResponse>();
   const [error, setError] = useState(''), [monthError, setMonthError] = useState(''), [chartError, setChartError] = useState('');
@@ -60,7 +70,7 @@ export function PanchangPage({ mode, tabs }: { mode: 'day' | 'month'; tabs?: Rea
         description="The five limbs at local sunrise, festivals, muhurta windows and choghadiya for your location." />
       {tabs}
       <div className="filters panchang-toolbar">
-          <PlaceSearch label={t('Location')} value={place} onChange={p => setPlace(p)} compact />
+          <PlaceSearch label={t('Location')} value={place} onChange={p => { setPlace(p); try { localStorage.setItem(PLACE_KEY, JSON.stringify(p)); } catch { /* ignore */ } }} compact />
           {mode === 'day' ? (
             <div className="stepper">
               <Button size="sm" icon aria-label="Previous day" onClick={() => pick(shift(date, -1))}>‹</Button>

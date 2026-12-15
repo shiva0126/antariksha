@@ -13,6 +13,8 @@ test('Ask Astrisk answers questions about a match, including numerology',async({
  expect((await page.request.post('/api/auth/register',{headers,data:{email:`askmatch_${Date.now()}@example.com`,password:'ask-match-browser-password',birth_date:'1996-05-14',birth_time:'10:15',consent:true}})).status()).toBe(201);
  try {
   await page.goto('/#match');
+  await page.getByLabel('Birth date').nth(0).fill('1994-11-02');await page.getByLabel('Birth time').nth(0).fill('06:40');
+  await page.getByLabel('Birth date').nth(1).fill('1996-05-14');await page.getByLabel('Birth time').nth(1).fill('10:15');
   await page.getByRole('button',{name:'Match charts',exact:true}).click();
   const chat=page.getByRole('region',{name:'Ask Astrisk about this match'});
   await expect(chat).toBeVisible();

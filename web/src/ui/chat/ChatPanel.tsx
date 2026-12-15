@@ -30,7 +30,7 @@ function Answer({ m }: { m: ChatMessage }) {
       <AnswerText text={m.content} original={m.original} />
       {m.sources.length > 0 && (
         <details className="sources">
-          <summary>{m.sources.length} source{m.sources.length > 1 ? 's' : ''} · {m.model === 'grounded-corpus' ? 'grounded answer' : m.model}</summary>
+          <summary>Based on {m.sources.length} source{m.sources.length > 1 ? 's' : ''}{m.model === 'grounded-corpus' ? ' from the books and your chart' : ''}</summary>
           <ul>{m.sources.map(s => <li key={s.doc_type + s.key + s.source}><b>{s.title}</b><span>{s.source.replace(/ \[.*?\]$/, '')}</span></li>)}</ul>
         </details>
       )}
@@ -45,6 +45,7 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
+  const [allSuggestions, setAllSuggestions] = useState(false);
   const [loading, setLoading] = useState(Boolean(sessionId));
   const [error, setError] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
@@ -100,14 +101,15 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
         )}
       </aside>
       <section className="card chat-main" aria-label="Ask Astrisk">
-        <div className="chat-log" ref={logRef} aria-live="polite">
+        <div className="chat-log" ref={logRef} role="log" aria-live="polite">
           {loading && <p className="muted">Loading your conversation…</p>}
           {!loading && messages.length === 0 && (
             <div className="chat-welcome">
               <p className="kicker">Ask Astrisk</p>
               <h2>Questions about {name ? `${name}'s` : 'your'} chart</h2>
               <p className="muted">Answers come from your computed chart and the Astrisk corpus of classical and interpretive texts. They describe tendencies for reflection, not certainties.{lang !== 'en' ? ' Answers are machine-translated from English when the translation service is running; technical chart details stay in English.' : ''}</p>
-              <div className="chips">{suggestions.map(s => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>
+              <div className="chips">{(allSuggestions ? suggestions : suggestions.slice(0, 4)).map(s => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}
+                {!allSuggestions && <button className="chip chip-more" onClick={() => setAllSuggestions(true)}>More questions…</button>}</div>
             </div>
           )}
           {messages.map(m => (
@@ -115,7 +117,7 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
               <div className="msg-bubble">{m.role === 'assistant' ? <Answer m={m} /> : <p>{m.content}</p>}</div>
             </div>
           ))}
-          {pending && <div className="msg msg-assistant"><div className="msg-bubble typing" aria-label="Astrisk is answering"><i /><i /><i /></div></div>}
+          {pending && <div className="msg msg-assistant"><div className="msg-bubble typing" role="status" aria-label="Astrisk is answering"><i /><i /><i /></div></div>}
         </div>
         {messages.length > 0 && !pending && (
           <div className="chips chips-inline">{suggestions.filter(s => !messages.some(m => m.content === s)).slice(0, 3).map(s => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>

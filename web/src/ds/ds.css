@@ -15,11 +15,11 @@ button { font: 500 var(--fs-14)/1 var(--font-body); color: var(--c-text); backgr
 button:hover:not(:disabled) { border-color: var(--c-accent-line); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
-  font: 400 var(--fs-14)/1.4 var(--font-body); color: var(--c-text); background: var(--c-input); border: 1px solid var(--c-line); border-radius: var(--r-control);
+  font: 400 var(--fs-14)/1.4 var(--font-body); color: var(--c-text); background: var(--c-input); border: 1px solid var(--c-line-control); border-radius: var(--r-control);
   min-height: var(--control-h); padding: 10px var(--s-3); width: 100%; box-sizing: border-box; color-scheme: dark;
 }
 textarea { min-height: 88px; resize: vertical; }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c-focus-border); box-shadow: 0 0 0 3px var(--c-focus-ring); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c-info); box-shadow: 0 0 0 2px var(--c-focus-ring); }
 input::placeholder, textarea::placeholder { color: var(--c-text-faint); }
 input[type=checkbox], input[type=radio] { accent-color: var(--c-accent); width: 18px; height: 18px; margin: 0; flex: none; }
 input[type=file] { font: 400 var(--fs-13) var(--font-body); color: var(--c-text-muted); }

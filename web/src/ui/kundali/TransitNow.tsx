@@ -44,7 +44,7 @@ export function TransitNow({ birth }: { birth: ChartInput }) {
           </li>
         ))}
       </ul>
-      <p className="muted small">See Timing for the coming months.</p>
+      <p className="muted small"><a href="#kundali/dasha">See Timing for the coming months →</a></p>
     </Card>
   );
 }

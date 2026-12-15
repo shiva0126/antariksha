@@ -10,7 +10,7 @@ export function SouthIndian({ chart, onSelect, selected, title = 'Rashi · D1' }
   const asc = signIndex(chart.ascendant.longitude);
   const compact = useCompact();
   return (
-    <svg className={'chart-svg' + (compact ? ' compact' : '')} viewBox="0 0 620 620" role="img" aria-label="South Indian Kundali with fixed zodiac signs">
+    <svg className={'chart-svg' + (compact ? ' compact' : '')} viewBox="0 0 620 620" role="group" aria-label="South Indian Kundali with fixed zodiac signs">
       <rect x={O} y={O} width={S * 4} height={S * 4} className="c-frame" />
       <rect x={O + S} y={O + S} width={S * 2} height={S * 2} className="c-centre" />
       {cells.map(([col, row], sign) => {

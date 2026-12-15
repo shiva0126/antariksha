@@ -12,7 +12,7 @@
   --c-line-strong: #3a4a68;
   --c-text: #ece7da;
   --c-text-muted: #9aa6bc;
-  --c-text-faint: #6b778e;
+  --c-text-faint: #808ca3; /* 5.1:1 on raised surfaces (WCAG AA) */
   --c-accent: #d6b467;
   --c-accent-strong: #f3dca5;
   --c-accent-soft: #2a2412;
@@ -38,7 +38,8 @@
   --c-selected: #1c2842;
   --c-info-line: #2f6b64;
   --c-focus-border: #4f6a96;
-  --c-focus-ring: #67e8f922;
+  --c-focus-ring: var(--c-info);
+  --c-line-control: #56698c; /* form-field borders: 3.4:1 against inputs */
   --c-info-text: #8fe8d8;
   --c-invalid: #b4564a;
   --c-success-text: #b9f0d6;

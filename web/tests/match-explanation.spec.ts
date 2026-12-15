@@ -5,6 +5,8 @@ test('chart comparison explains every factor and labels unavailable AI',async({p
  expect((await page.request.post('/api/auth/register',{headers,data:{email:`matching_${Date.now()}@example.com`,password:'matching-browser-password',birth_date:'1996-05-14',birth_time:'10:15',consent:true}})).status()).toBe(201);
  try {
   await page.goto('/#match');
+  await page.getByLabel('Birth date').nth(0).fill('1994-11-02');await page.getByLabel('Birth time').nth(0).fill('06:40');
+  await page.getByLabel('Birth date').nth(1).fill('1996-05-14');await page.getByLabel('Birth time').nth(1).fill('10:15');
   await page.getByRole('button',{name:'Match charts',exact:true}).click();
   const report=page.getByRole('region',{name:'Detailed compatibility explanation'});
   await expect(report).toBeVisible();
@@ -18,6 +20,8 @@ test('chart comparison explains every factor and labels unavailable AI',async({p
   await expect(report).toHaveCount(0);
   await expect(page.getByRole('region',{name:'Matching result',exact:true})).toHaveCount(0);
   await page.getByLabel('Use AI for a more detailed explanation').check();
+  await page.getByLabel('Birth date').nth(0).fill('1994-11-02');await page.getByLabel('Birth time').nth(0).fill('06:40');
+  await page.getByLabel('Birth date').nth(1).fill('1996-05-14');await page.getByLabel('Birth time').nth(1).fill('10:15');
   await page.getByRole('button',{name:'Match charts',exact:true}).click();
   await expect(report.getByRole('status')).toContainText(/AI is unavailable|AI-assisted|did not pass checks/);
  } finally {await page.request.delete('/api/me',{headers});}

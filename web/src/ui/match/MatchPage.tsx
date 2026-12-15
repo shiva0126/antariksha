@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { postMatch, postMatchChat } from '../../api/client';
 import { Explanation } from './Explanation';
 import { MatchChat } from './MatchChat';
@@ -26,9 +26,14 @@ function ProfilePicker({ onPick }: { onPick: (d: BirthDraft) => void }) {
 
 export function MatchPage() {
   const t = useT(), n = useNames();
-  const [boy, setBoy] = useState<BirthDraft>(() => ({ ...draftFrom(), date: '1994-11-02', time: '06:40' }));
-  const [girl, setGirl] = useState<BirthDraft>(() => draftFrom());
+  // Both sides start empty: a sample or the member's own chart on one side
+  // would produce a real-looking score for a person who doesn't exist.
+  const blank = (): BirthDraft => ({ ...draftFrom(), name: '', date: '', time: '' });
+  const [boy, setBoy] = useState<BirthDraft>(blank);
+  const [girl, setGirl] = useState<BirthDraft>(blank);
+  const resultRef = useRef<HTMLElement>(null);
   const [result, setResult] = useState<MatchResponse>();
+  useEffect(() => { if (result) { resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); resultRef.current?.focus({ preventScroll: true }); } }, [result]);
   const [pair, setPair] = useState<{ boy: BirthDetails; girl: BirthDetails }>();
   const [useAI,setUseAI]=useState(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -70,18 +75,7 @@ export function MatchPage() {
       </form>
 
       {m && result && (
-        <section className="match-result" aria-label="Matching result">
-          {result.overview && (
-            <article className="card match-overview">
-              <h3>Overview</h3>
-              <p>{result.overview.summary}</p>
-              <div className="grid-2">
-                <div><p className="kicker">Strong points</p><ul className="overview-list">{result.overview.strengths.map(x => <li key={x}>{x}</li>)}</ul></div>
-                <div><p className="kicker">To discuss</p>{result.overview.cautions.length ? <ul className="overview-list">{result.overview.cautions.map(x => <li key={x}>{x}</li>)}</ul> : <p className="muted">Nothing stands out.</p>}</div>
-              </div>
-            </article>
-          )}
-          {result.explanation&&<Explanation report={result.explanation}/>}
+        <section className="match-result" aria-label="Matching result" ref={resultRef} tabIndex={-1}>
           <div className="card match-score">
             <div className="score-ring" style={{ '--pct': pct } as React.CSSProperties} role="img" aria-label={`${m.total} of ${m.max} gunas`}>
               <b>{m.total}</b><span>of {m.max}</span>
@@ -93,6 +87,17 @@ export function MatchPage() {
               {m.exceptions.map(x => <p key={x} className="muted small">✓ {x}</p>)}
             </div>
           </div>
+          {result.overview && (
+            <article className="card match-overview">
+              <h3>Overview</h3>
+              <p>{result.overview.summary}</p>
+              <div className="grid-2">
+                <div><p className="kicker">Strong points</p><ul className="overview-list">{result.overview.strengths.map(x => <li key={x}>{x}</li>)}</ul></div>
+                <div><p className="kicker">To discuss</p>{result.overview.cautions.length ? <ul className="overview-list">{result.overview.cautions.map(x => <li key={x}>{x}</li>)}</ul> : <p className="muted">Nothing stands out.</p>}</div>
+              </div>
+            </article>
+          )}
+          {result.explanation&&<Explanation report={result.explanation}/>}
           <div className="card table-card">
             <div className="table-scroll">
               <table className="planet-table koota-table">

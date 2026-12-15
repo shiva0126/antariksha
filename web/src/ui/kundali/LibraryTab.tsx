@@ -3,6 +3,7 @@ import { getLibrary } from '../../api/client';
 import type { ChartInput, LibraryResponse } from '../../api/types';
 import { Button, Card, Chip, EmptyState, Field, Input, Notice, Skeleton } from '../../ds';
 import { useT } from '../../i18n';
+import { ReadingLibrary } from '../common/ReadingLibrary';
 
 const topicNames: Record<string, string> = {
   graha_in_house: 'Planets in houses', graha_in_sign: 'Moon signs', yoga: 'Yogas', nakshatra: 'Birth stars',
@@ -34,6 +35,7 @@ export function LibraryTab({ birth }: { birth: ChartInput }) {
 
   const pick = (set: (v: string) => void, v: string) => { set(v); setOffset(0); };
   return (
+    <>
     <Card title={t('Library')} sub="Brihat Jataka and Brihat Samhita of Varaha Mihira, tr. N. Chidambaram Iyer (1884–85), checked verse by verse. Each passage shows its plain meaning first.">
       <div className="library">
         <Field label="Search the books" hint="For example: Saturn 7th, marriage, Rohini, Jupiter transit">
@@ -73,5 +75,7 @@ export function LibraryTab({ birth }: { birth: ChartInput }) {
           </>)}
       </div>
     </Card>
+    <ReadingLibrary />
+    </>
   );
 }

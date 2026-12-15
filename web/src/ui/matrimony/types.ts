@@ -1,7 +1,7 @@
 import type { Biodata, MatrimonyPhoto } from '../community/Biodata';
 
 export type Details = Biodata & {
-  region?: string; religion?: string; community?: string; mother_tongue?: string; diet?: string; height_cm?: number;
+  region?: string; religion?: string; community?: string; sub_community?: string; caste_no_bar?: boolean; mother_tongue?: string; diet?: string; height_cm?: number;
   marital_status?: string; education_level?: string; occupation_category?: string; income_band?: string; family_type?: string;
 };
 

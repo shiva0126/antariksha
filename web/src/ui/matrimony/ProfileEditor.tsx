@@ -4,6 +4,7 @@ import { PlaceSearch } from '../common/PlaceSearch';
 import type { Place } from '../common/places';
 import { PhotoEditor, cleanBiodata, emptyBiodata, type MatrimonyPhoto } from '../community/Biodata';
 import { memberAPI } from '../community/shared';
+import { CommunityPicker } from './CommunityPicker';
 import { OPTIONS } from './options';
 import { disablePush, enablePush, pushEnabled, pushSupported } from './push';
 import type { Details, MyProfile } from './types';
@@ -62,7 +63,9 @@ export function ProfileEditor({ onSaved }: { onSaved: () => void }) {
         <label className="field"><span>{t('Height')} (cm)</span><input type="number" min={120} max={230} value={d.height_cm || ''} onChange={e => set({ height_cm: Number(e.target.value) || 0 })} /></label>
         <Select field="marital_status" label={t('Marital status')} value={d.marital_status} onChange={v => set({ marital_status: v })} />
         <Select field="religion" label={t('Religion')} value={d.religion} onChange={v => set({ religion: v })} />
-        {text('community', 'Community / caste (optional)', 100)}
+        <CommunityPicker value={d.community} onChange={v => set({ community: v })} />
+        {text('sub_community', 'Sub-caste / sect / gotra (optional)', 100)}
+        <label className="consent field-wide"><input type="checkbox" checked={!!d.caste_no_bar} onChange={e => set({ caste_no_bar: e.target.checked })} /> <span>Caste no bar: I am open to any community</span></label>
         <Select field="mother_tongue" label={t('Mother tongue')} value={d.mother_tongue} onChange={v => set({ mother_tongue: v })} />
         {text('languages', 'Other languages', 200)}
         <Select field="diet" label={t('Diet')} value={d.diet} onChange={v => set({ diet: v })} />

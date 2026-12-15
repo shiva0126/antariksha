@@ -14,7 +14,7 @@ export function CircularWheel({ chart, onSelect, selected }: ChartProps) {
   }
   const lagna = wheelPoint(chart.ascendant.longitude, 292, c, c);
   return (
-    <svg className="chart-svg" viewBox="0 0 620 620" role="img" aria-label="Kundali wheel: exact sidereal longitudes">
+    <svg className="chart-svg" viewBox="0 0 620 620" role="group" aria-label="Kundali wheel: exact sidereal longitudes">
       <circle cx={c} cy={c} r="300" className="c-frame" />
       <circle cx={c} cy={c} r="250" className="c-lines" fill="none" />
       {rashis.map((r, i) => {

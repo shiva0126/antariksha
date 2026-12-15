@@ -33,7 +33,7 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
   const [chart, setChart] = useState<ChartResponse>();
   const [reading, setReading] = useState<ReadingResponse>();
   const [error, setError] = useState(''), [readingError, setReadingError] = useState('');
-  const [busy, setBusy] = useState(false), [report, setReport] = useState(false);
+  const [busy, setBusy] = useState(false), [report, setReport] = useState(false), [attempt, setAttempt] = useState(0);
   const tab: Tab = pick(sub, TABS);
   const profile = profiles.find(p => p.id === activeId);
 
@@ -51,16 +51,17 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
     setBusy(true); setError(''); setReadingError(''); setChart(undefined); setReading(undefined);
     getChart(profile, ctrl.signal)
       .then(c => { setChart(c); return getReading(profile, ctrl.signal).then(setReading).catch(e => { if (e.name !== 'AbortError') setReadingError(e.message); }); })
-      .catch(e => { if (e.name !== 'AbortError') { setError(e.message); setMode('edit'); } })
+      // A failed load is usually the network: stay on the chart and offer a retry.
+      .catch(e => { if (e.name !== 'AbortError') setError(e.message); })
       .finally(() => { if (!ctrl.signal.aborted) setBusy(false); });
     return () => ctrl.abort();
     // Recompute only when the chart inputs change, not on every profile edit.
-  }, [profile?.id, profile?.date, profile?.time, profile?.lat, profile?.lon, profile?.tz, mode]);
+  }, [profile?.id, profile?.date, profile?.time, profile?.lat, profile?.lon, profile?.tz, mode, attempt]);
 
   function submit(b: BirthDetails) {
     if (mode === 'edit' && profile) setProfiles(ps => ps.map(p => (p.id === profile.id ? { ...p, ...b } : p)));
     else { const p: Profile = { ...b, id: newId() }; setProfiles(ps => [...ps, p]); setActiveId(p.id); }
-    setMode('view'); go('kundali', 'chart');
+    setMode('view'); go('kundali', 'overview');
   }
 
   async function remove(id: string) {
@@ -94,10 +95,10 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
     );
   }
 
-  const tabs = [{ id: 'overview', label: t('Overview') }, { id: 'chart', label: t('Chart') }, { id: 'planets', label: t('Planets') }, { id: 'dasha', label: t('Timing') }, { id: 'reading', label: t('Reading') }, { id: 'ask', label: t('Ask Astrisk') }, { id: 'library', label: t('Library') }, { id: 'systems', label: t('Other systems') }] as { id: Tab; label: string }[];
+  const tabs = [{ id: 'overview', label: t('Today') }, { id: 'chart', label: t('Chart') }, { id: 'dasha', label: t('Timing') }, { id: 'reading', label: t('Reading') }, { id: 'ask', label: t('Ask Astrisk') }, { id: 'planets', label: t('Planets') }, { id: 'library', label: t('Library') }, { id: 'systems', label: t('Other systems') }] as { id: Tab; label: string }[];
   return (
     <div className="page kundali">
-      {!chart ? <Card>{busy ? <Skeleton lines={4} /> : <Notice tone="danger">{error}</Notice>}</Card> : (
+      {!chart ? <Card>{busy ? <Skeleton lines={4} /> : <><Notice tone="danger">Couldn't load this chart: {error}</Notice><div className="ds-row"><Button variant="primary" onClick={() => setAttempt(a => a + 1)}>Try again</Button><Button variant="ghost" onClick={() => setMode('edit')}>Check birth details</Button></div></>}</Card> : (
         <>
           <ChartBar profile={profile} profiles={profiles} chart={chart} reading={reading}
             onEdit={() => setMode('edit')} onSwitch={setActiveId} onAdd={() => setMode('new')} onDelete={id => void remove(id)} onPrint={print} />

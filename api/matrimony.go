@@ -37,6 +37,8 @@ type matrimonyDetails struct {
 	Region             string `json:"region,omitempty"`
 	Religion           string `json:"religion,omitempty"`
 	Community          string `json:"community,omitempty"`
+	SubCommunity       string `json:"sub_community,omitempty"` // sub-caste or sect, free text
+	CasteNoBar         bool   `json:"caste_no_bar,omitempty"`  // open to any community
 	MotherTongue       string `json:"mother_tongue,omitempty"`
 	Diet               string `json:"diet,omitempty"`
 	HeightCm           int    `json:"height_cm,omitempty"`
@@ -164,7 +166,7 @@ func validMatrimonyDetails(d matrimonyDetails) bool {
 	if d.Seeking != "" && d.Seeking != "bride" && d.Seeking != "groom" && d.Seeking != "person" && d.Seeking != "any" {
 		return false
 	}
-	if len(d.Region) > 100 || len(d.Community) > 100 || (d.HeightCm != 0 && (d.HeightCm < 120 || d.HeightCm > 230)) {
+	if len(d.Region) > 100 || len(d.Community) > 100 || len(d.SubCommunity) > 100 || (d.HeightCm != 0 && (d.HeightCm < 120 || d.HeightCm > 230)) {
 		return false
 	}
 	for field, v := range d.enumValues() {
