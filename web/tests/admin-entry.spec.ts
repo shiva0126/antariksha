@@ -19,8 +19,10 @@ async function mockAPI(page: Page, role?: string) {
 
 test('administrator entry uses normal login and keeps the admin destination', async ({ page }) => {
   await mockAPI(page);
+  // Members don't see an admin link; administrators open /#admin directly.
   await page.goto('/');
-  await page.getByRole('link', { name: 'Administrator sign in', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Administrator sign in', exact: true })).toHaveCount(0);
+  await page.goto('/#admin');
   await expect(page.getByRole('heading', { name: 'Administrator sign in' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill('owner@example.com');
   await page.getByLabel('Password', { exact: true }).fill('fixture-password');

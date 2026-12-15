@@ -53,6 +53,6 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     {mode==='recover'&&<p>{emailAvailable?<button onClick={()=>setEmailRecovery(true)}>Send an email reset link instead</button>:'Email reset is not available yet. Use your saved recovery key.'}</p>}
     {mode === 'login' && <details className="login-legacy"><summary>Existing account without an email?</summary><label><input type="checkbox" checked={legacy} onChange={e => setLegacy(e.target.checked)} /> Use my original handle</label></details>}
     <p className="login-foot">Your profile starts private. You choose what to share.</p>
-    {mode === 'login' && <a className="login-admin" href={adminEntry ? '#kundali' : '#admin'}>{adminEntry ? 'Back to member sign in' : 'Administrator sign in'}</a>}
+    {mode === 'login' && adminEntry && <a className="login-admin" href="#kundali">Back to member sign in</a>}
   </section></main>;
 }

@@ -60,11 +60,11 @@ export function MatchPage() {
       <form className="match-form" onSubmit={submit} noValidate>
         <fieldset disabled={busy} className="contents">
         <div className="card">
-          <div className="match-side-head"><h3>{t('Groom')}</h3><ProfilePicker onPick={changeBoy} /></div>
+          <div className="match-side-head"><h2 className="h3">{t('Groom')}</h2><ProfilePicker onPick={changeBoy} /></div>
           <BirthFields draft={boy} onChange={changeBoy} />
         </div>
         <div className="card">
-          <div className="match-side-head"><h3>{t('Bride')}</h3><ProfilePicker onPick={changeGirl} /></div>
+          <div className="match-side-head"><h2 className="h3">{t('Bride')}</h2><ProfilePicker onPick={changeGirl} /></div>
           <BirthFields draft={girl} onChange={changeGirl} />
         </div>
         {error && <p role="alert" className="form-error field-wide">{error}</p>}
@@ -103,9 +103,9 @@ export function MatchPage() {
               <table className="planet-table koota-table">
                 <thead><tr><th>Koota</th><th>{t('Groom')}</th><th>{t('Bride')}</th><th>Score</th><th>Traditional rule and limits</th></tr></thead>
                 <tbody>{m.kootas.map(k => (
-                  <tr key={k.name}><td><b>{k.name}</b></td><td>{n(k.boy)}</td><td>{n(k.girl)}</td>
-                    <td className="num"><span className={'koota-score ' + (k.score === k.max ? 'full' : k.score === 0 ? 'zero' : '')}>{k.score} / {k.max}</span></td>
-                    <td className="wrap">{k.description}</td></tr>
+                  <tr key={k.name}><td data-label="Koota"><b>{k.name}</b></td><td data-label={t('Groom')}>{n(k.boy)}</td><td data-label={t('Bride')}>{n(k.girl)}</td>
+                    <td className="num" data-label="Score"><span className={'koota-score ' + (k.score === k.max ? 'full' : k.score === 0 ? 'zero' : '')}>{k.score} / {k.max}</span></td>
+                    <td className="wrap" data-label="Rule">{k.description}</td></tr>
                 ))}</tbody>
               </table>
             </div>

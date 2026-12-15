@@ -155,3 +155,13 @@ button.ds-chip { min-height: 32px; cursor: pointer; }
 .ds-small { font-size: var(--fs-13); }
 
 .contents { display: contents; border: 0; padding: 0; margin: 0; }
+
+.ds-tabs-wrap { display: flex; align-items: flex-end; gap: var(--s-2); min-width: 0; }
+.ds-tabs-wrap > .ds-tabs { flex: 1; min-width: 0; }
+.ds-tabs__more { display: none; flex: none; }
+.ds-tabs__more select { min-height: 44px; width: auto; padding: 6px 28px 6px 12px; border-radius: var(--r-pill); font-size: var(--fs-14); }
+.ds-tabs__more--active select { border-color: var(--c-accent); color: var(--c-accent-strong); }
+@media (max-width: 720px) {
+  .ds-tabs-wrap--more .ds-tabs__tab--more:not([aria-selected=true]) { display: none; }
+  .ds-tabs-wrap--more .ds-tabs__more { display: block; }
+}

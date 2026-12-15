@@ -102,7 +102,7 @@ export function KundaliPage({ sub = '' }: { sub?: string }) {
         <>
           <ChartBar profile={profile} profiles={profiles} chart={chart} reading={reading}
             onEdit={() => setMode('edit')} onSwitch={setActiveId} onAdd={() => setMode('new')} onDelete={id => void remove(id)} onPrint={print} />
-          <Tabs label="Kundali sections" base="kundali" active={tab} items={tabs} />
+          <Tabs label="Kundali sections" base="kundali" active={tab} items={tabs} more={['planets', 'library', 'systems']} />
           {readingError && ['dasha', 'reading', 'planets'].includes(tab) && <Notice tone="danger">Reading unavailable: {readingError}</Notice>}
           <div role="tabpanel" className="ds-stack">
             {tab === 'overview' && <TodayTab birth={profile} />}

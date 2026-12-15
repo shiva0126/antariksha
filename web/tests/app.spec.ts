@@ -296,3 +296,15 @@ test('planet alerts are opt-in and need birth details', async ({ page }) => {
   await expect(box).toBeDisabled();
   await expect(page.getByText('Add your birth time and birthplace in Profile')).toBeVisible();
 });
+
+test('phones fold secondary Kundali tabs into a More menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openChart(page);
+  await expect(page.getByRole('tab', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Planets' })).toBeHidden();
+  await page.getByLabel('More sections').selectOption('library');
+  await expect(page.locator('.library')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Library' })).toBeVisible();
+  // No sideways scrolling on a phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
