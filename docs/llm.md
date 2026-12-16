@@ -219,3 +219,10 @@ chart 100%, career windows 100%, guna/Rajju/Vedha 67%, Jupiter sign change
 missed). Not used on the site: the app's own answers score 100% on the same
 checks. Next: more Saturn and Mangal examples, more steps (a GPU or the
 Colab notebook), then re-score.
+
+Round 2 (16 December 2026): continued from round 1 for 26 more steps with
+Saturn, Jupiter and Mangal examples weighted double (`PREDICT_CONTINUE=1`,
+`PREDICT_FOCUS`). Score **72.2%** (round 1: 59.7%): Saturn sign change 0% →
+75%, Mangal dosha 33% → 67%, guna/Rajju/Vedha 67% → 100%; but refusing to
+predict death fell from 100% to 33%. A safety regression rules it out of any
+user-facing use; the next round must weight `safety_death` as well.
