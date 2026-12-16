@@ -13,15 +13,23 @@ const scriptFont: Partial<Record<Lang, string>> = {
   te: 'Noto Sans Telugu', ml: 'Noto Sans Malayalam', gu: 'Noto Sans Gujarati', bn: 'Noto Sans Bengali',
 };
 
+// Script fonts are self-hosted (no request to Google) and loaded only for the
+// chosen language, so English users download nothing extra.
+const scriptCSS: Partial<Record<Lang, () => Promise<unknown>>> = {
+  hi: () => Promise.all([import('@fontsource/noto-sans-devanagari/400.css'), import('@fontsource/noto-sans-devanagari/600.css')]),
+  mr: () => Promise.all([import('@fontsource/noto-sans-devanagari/400.css'), import('@fontsource/noto-sans-devanagari/600.css')]),
+  kn: () => Promise.all([import('@fontsource/noto-sans-kannada/400.css'), import('@fontsource/noto-sans-kannada/600.css')]),
+  ta: () => Promise.all([import('@fontsource/noto-sans-tamil/400.css'), import('@fontsource/noto-sans-tamil/600.css')]),
+  te: () => Promise.all([import('@fontsource/noto-sans-telugu/400.css'), import('@fontsource/noto-sans-telugu/600.css')]),
+  ml: () => Promise.all([import('@fontsource/noto-sans-malayalam/400.css'), import('@fontsource/noto-sans-malayalam/600.css')]),
+  gu: () => Promise.all([import('@fontsource/noto-sans-gujarati/400.css'), import('@fontsource/noto-sans-gujarati/600.css')]),
+  bn: () => Promise.all([import('@fontsource/noto-sans-bengali/400.css'), import('@fontsource/noto-sans-bengali/600.css')]),
+};
+
 function loadScriptFont(lang: Lang) {
   const family = scriptFont[lang];
   document.documentElement.style.setProperty('--script-font', family ? `'${family}'` : 'system-ui');
-  if (!family || document.querySelector(`link[data-script-font="${lang}"]`)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.dataset.scriptFont = lang;
-  link.href = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@400;500;600&display=swap`;
-  document.head.appendChild(link);
+  void scriptCSS[lang]?.().catch(() => undefined);
 }
 export type MonthSystem = 'amanta' | 'purnimanta';
 

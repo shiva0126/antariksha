@@ -53,6 +53,8 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     {mode==='recover'&&<p>{emailAvailable?<button onClick={()=>setEmailRecovery(true)}>Send an email reset link instead</button>:'Email reset is not available yet. Use your saved recovery key.'}</p>}
     {mode === 'login' && <details className="login-legacy"><summary>Existing account without an email?</summary><label><input type="checkbox" checked={legacy} onChange={e => setLegacy(e.target.checked)} /> Use my original handle</label></details>}
     <p className="login-foot">Your profile starts private. You choose what to share.</p>
+    {mode === 'register' && <p className="login-note small">Astrisk is for people aged 18 and over. Creating an account means you agree to the <a href="/legal/terms.html">Terms</a> and <a href="/legal/privacy.html">Privacy policy</a>.</p>}
+    <nav className="login-legal" aria-label="Legal"><a href="/legal/privacy.html">Privacy</a> · <a href="/legal/terms.html">Terms</a> · <a href="/legal/disclaimer.html">Disclaimer</a> · <a href="/legal/grievance.html">Grievances</a></nav>
     {mode === 'login' && adminEntry && <a className="login-admin" href="#kundali">Back to member sign in</a>}
   </section></main>;
 }

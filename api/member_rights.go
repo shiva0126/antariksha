@@ -16,6 +16,28 @@ func (s *Server) memberRightsRoutes() {
 	s.memberRoute("GET /api/me/nominee", s.memberNominee)
 	s.memberRoute("PUT /api/me/nominee", s.saveMemberNominee)
 	s.memberRoute("DELETE /api/me/nominee", s.deleteMemberNominee)
+	s.memberRoute("GET /api/me/acknowledgements", s.memberAcknowledgements)
+	s.memberRoute("PUT /api/me/acknowledgements", s.acknowledge)
+}
+
+// askAstriskNotice is the current version of the Ask Astrisk notice; a new
+// version asks members to acknowledge again.
+const askAstriskNotice = "ask-astrisk-v1"
+
+func (s *Server) memberAcknowledgements(w http.ResponseWriter, r *http.Request, id string) {
+	s.memberRows(w, r, `SELECT kind,version,acknowledged_at,(kind='ask_astrisk' AND version=$2) current FROM member_acknowledgements WHERE account_id=$1`, id, askAstriskNotice)
+}
+
+func (s *Server) acknowledge(w http.ResponseWriter, r *http.Request, id string) {
+	var in struct{ Kind string }
+	if !memberInput(w, r, &in) {
+		return
+	}
+	if in.Kind != "ask_astrisk" {
+		problem(w, 400, fmt.Errorf("unknown notice"))
+		return
+	}
+	s.memberExec(w, r, `INSERT INTO member_acknowledgements(account_id,kind,version) VALUES($1,$2,$3) ON CONFLICT(account_id,kind,version) DO UPDATE SET acknowledged_at=member_acknowledgements.acknowledged_at`, id, in.Kind, askAstriskNotice)
 }
 
 func (s *Server) memberNominee(w http.ResponseWriter, r *http.Request, id string) {

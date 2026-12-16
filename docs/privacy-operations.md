@@ -11,11 +11,14 @@ Rules 2026 apply now. Status of each duty in Astrisk:
 | Data export (access) | `GET /api/me/export` (includes consents, interests, reports, IP records) | done |
 | Erasure | Me → Privacy → delete all my data (cascades) | done |
 | Correction | profile editors | done |
-| Grievance Officer, 24h acknowledgement, 7-day resolution | `GET /api/grievance` (set `GRIEVANCE_NAME`, `GRIEVANCE_EMAIL`), Matrimony → Safety | **needs a real contact** |
+| Grievance Officer, 24h acknowledgement, 7-day resolution | `GET /api/grievance` (set `GRIEVANCE_NAME`, `GRIEVANCE_EMAIL`), public page `/legal/grievance.html`, Matrimony → Safety | **needs a real contact** |
+| Public Privacy, Terms, Disclaimer pages | `/legal/*.html`, linked from sign-in; 18+ stated at sign-up | drafted; owner or lawyer review pending |
+| Ask Astrisk notice | first-use acknowledgement (`member_acknowledgements`, migration 28), persistent "automated, may be wrong" label; Tele-MANAS 14416 on self-harm messages | done |
+| Deletion confirmation email | sent to verified emails on account deletion | done (needs email delivery configured) |
 | Impersonation / intimate-image takedown within 2 hours | report categories auto-hide the profile; moderation queue sorted by deadline | done |
 | Creator IP kept for account life + 1 year | `member_ip_log`, purged hourly by `matrimonyHousekeeping` | done |
 | Breach notice to users "without delay", Board report within 72h | runbook below | process |
-| Nominee (DPDP s.14) | not yet | todo before May 2027 |
+| Nominee (DPDP s.14) | Me → Privacy, `member_nominees` (migration 27), in the export | done |
 
 ## Breach runbook
 

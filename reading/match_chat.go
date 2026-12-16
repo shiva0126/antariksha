@@ -91,6 +91,9 @@ func (s *Service) AnswerMatch(ctx context.Context, mc MatchChatContext, question
 	if len([]rune(question)) > 600 {
 		return ChatAnswer{}, fmt.Errorf("question is too long (600 characters max)")
 	}
+	if IsCrisis(question) {
+		return ChatAnswer{Answer: CrisisNote, Topics: []string{"crisis"}, Sources: []Rule{}, Model: "safety"}, nil
+	}
 	boy := newInsight(ctx, s.Corpus, mc.Boy.Facts, mc.Boy.Rules)
 	girl := newInsight(ctx, s.Corpus, mc.Girl.Facts, mc.Girl.Rules)
 	grounded, ts := composeMatch(mc, boy, girl, question, history)

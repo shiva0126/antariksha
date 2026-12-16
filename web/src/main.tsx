@@ -1,6 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 // Order matters: tokens, legacy page styles, then the design system on top.
+import '@fontsource-variable/dm-sans';
+import '@fontsource/marcellus';
+import '@fontsource/noto-serif-devanagari/500.css';
 import './ds/tokens.css';
 import './styles.css';
 import './ds/ds.css';

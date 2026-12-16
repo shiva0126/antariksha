@@ -64,7 +64,7 @@
   --g-venus: #f4a6d6; --g-saturn: #8fb0ff; --g-rahu: #67e8f9; --g-ketu: #c4a6ff;
   /* type */
   --font-display: Marcellus, var(--script-font, system-ui), Georgia, serif;
-  --font-body: 'DM Sans', var(--script-font, system-ui), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'DM Sans Variable', 'DM Sans', var(--script-font, system-ui), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-24: 24px; --fs-32: 32px;
   /* space */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px; --s-12: 48px;

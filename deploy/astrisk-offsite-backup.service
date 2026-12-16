@@ -1,0 +1,10 @@
+[Unit]
+Description=Astrisk encrypted off-site copy of the newest database backup
+After=astrisk-backup.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/panchang
+Environment=BACKUP_PASSPHRASE_FILE=%h/.config/astrisk/backup-passphrase
+EnvironmentFile=-%h/.config/astrisk/offsite.env
+ExecStart=%h/panchang/scripts/offsite-backup.sh

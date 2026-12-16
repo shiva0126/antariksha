@@ -168,6 +168,9 @@ func (s *Service) Answer(ctx context.Context, facts engine.ChartFacts, rules []R
 	if len([]rune(question)) > 600 {
 		return ChatAnswer{}, fmt.Errorf("question is too long (600 characters max)")
 	}
+	if IsCrisis(question) {
+		return ChatAnswer{Answer: CrisisNote, Topics: []string{"crisis"}, Sources: []Rule{}, Model: "safety"}, nil
+	}
 	in := newInsight(ctx, s.Corpus, facts, rules)
 	if cc.Related == nil {
 		cc.Related = s.related(ctx, facts, question)

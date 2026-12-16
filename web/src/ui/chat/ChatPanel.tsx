@@ -4,6 +4,7 @@ import type { ChartInput, ChatMessage } from '../../api/types';
 import { chatKey } from '../common/profiles';
 import { useSettings } from '../../i18n';
 import { AnswerText } from './AnswerText';
+import { api } from '../../lib/api';
 
 const suggestions = [
   "What's coming for me this year?",
@@ -43,6 +44,10 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
   const { lang } = useSettings();
   const [sessionId, setSessionId] = useState(() => load(key));
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // The first time, members acknowledge that answers are automated and may be
+  // wrong; the acknowledgement is recorded on the server.
+  const [acked, setAcked] = useState<boolean>();
+  useEffect(() => { api<{ current: boolean }[]>('/api/me/acknowledgements').then(r => setAcked(r.some(x => x.current))).catch(() => setAcked(true)); }, []);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [allSuggestions, setAllSuggestions] = useState(false);
@@ -66,7 +71,7 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
 
   async function ask(q: string) {
     const question = q.trim();
-    if (!question || pending) return;
+    if (!question || pending || acked === false) return;
     setDraft(''); setError(''); setPending(true);
     const optimistic: ChatMessage = { id: -Date.now(), role: 'user', content: question, topics: [], sources: [], created_at: new Date().toISOString() };
     setMessages(m => [...m, optimistic]);
@@ -103,7 +108,19 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
       <section className="card chat-main" aria-label="Ask Astrisk">
         <div className="chat-log" ref={logRef} role="log" aria-live="polite">
           {loading && <p className="muted">Loading your conversation…</p>}
-          {!loading && messages.length === 0 && (
+          {acked === false && (
+            <div className="chat-notice" role="dialog" aria-label="Before you ask">
+              <p className="kicker">Before you ask</p>
+              <h2>Answers here are automated</h2>
+              <ul>
+                <li>They are computed from your chart and the classical books by software, not by a person, and <b>may be wrong</b>.</li>
+                <li>They describe traditional tendencies for reflection. They are not predictions, and not medical, legal, financial or mental-health advice.</li>
+                <li>Astrisk will not predict death or illness. If you are struggling, call Tele-MANAS on <b>14416</b> (free, 24 hours) or 112 in an emergency.</li>
+              </ul>
+              <button className="primary" onClick={() => void api('/api/me/acknowledgements', 'PUT', { kind: 'ask_astrisk' }).then(() => setAcked(true)).catch(() => setAcked(true))}>I understand</button>
+            </div>
+          )}
+          {acked !== false && !loading && messages.length === 0 && (
             <div className="chat-welcome">
               <p className="kicker">Ask Astrisk</p>
               <h2>Questions about {name ? `${name}'s` : 'your'} chart</h2>
@@ -128,8 +145,9 @@ export function ChatPanel({ birth, name }: { birth: ChartInput; name?: string })
           <textarea id="chat-input" rows={1} value={draft} maxLength={600} placeholder="Ask about career, marriage, a planet, your dasha…"
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(draft); } }} />
-          <button className="primary" disabled={pending || !draft.trim()}>Ask</button>
+          <button className="primary" disabled={pending || !draft.trim() || acked === false}>Ask</button>
         </form>
+        <p className="chat-label muted small">Automated answers from your chart and the books. They may be wrong; for reflection, not certainty.</p>
       </section>
     </div>
   );

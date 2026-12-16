@@ -20,7 +20,7 @@
   --max: 1200px;
   --script-font: system-ui;
   --serif: Marcellus, var(--script-font), 'Noto Serif Devanagari', Georgia, serif;
-  font-family: 'DM Sans', var(--script-font), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'DM Sans Variable', 'DM Sans', var(--script-font), system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--text);
   background: var(--bg);
   color-scheme: dark;
@@ -106,7 +106,7 @@ main { flex: 1; }
 .tag-solar, .tag-wealth, .tag-buddhi { border-color: #2f6b64; color: var(--c-info-text); background: #0f2624; }
 .tag-caution { border-color: var(--c-danger-line); color: var(--c-danger-text); background: #2a1414; }
 .tag-vrat, .tag-chandra { border-color: #3b4c7a; color: #b5c5f2; }
-.badge { font: 600 10px 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-left: 8px; vertical-align: middle; background: var(--c-selected); color: #9fb4d8; }
+.badge { font: 600 10px 'DM Sans Variable', 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-left: 8px; vertical-align: middle; background: var(--c-selected); color: #9fb4d8; }
 .badge-strong { background: #173a2e; color: var(--good); }
 .badge-caution { background: #3a1d24; color: var(--bad); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -155,12 +155,12 @@ main { flex: 1; }
 .graha-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
 .graha-glyph { font-size: 40px; line-height: 1; }
 .graha-head h3 { margin: 0; }
-.graha-head small, .graha-link small { color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 12px; }
+.graha-head small, .graha-link small { color: var(--muted); font-family: 'DM Sans Variable', 'DM Sans', sans-serif; font-size: 12px; }
 .graha-meaning { margin-top: 14px; }
 
 /* SVG charts */
 .chart-svg { width: 100%; height: auto; display: block; }
-.chart-svg text { font-family: 'DM Sans', var(--script-font), sans-serif; }
+.chart-svg text { font-family: 'DM Sans Variable', 'DM Sans', var(--script-font), sans-serif; }
 .c-frame { fill: #0b1120; stroke: #8c744a; stroke-width: 1.5; }
 .c-cell { fill: #0b1120; stroke: #5d4e33; }
 .c-lagna { fill: #10323a; stroke: #3c7c86; }
@@ -592,3 +592,6 @@ h2.h3 { font-size: var(--fs-18, 18px); margin: 0; }
   .koota-table td:first-child { font-size: var(--fs-16, 16px); }
   .table-card:has(.koota-table) .table-scroll { overflow: visible; }
 }
+.chat-notice { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--c-accent-line); border-radius: 12px; background: var(--c-accent-soft); }
+.chat-notice ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.chat-label { margin: 6px 2px 0; }

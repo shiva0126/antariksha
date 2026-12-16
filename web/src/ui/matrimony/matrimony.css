@@ -37,7 +37,7 @@
 .mat-facts { margin: 0; color: var(--c-text-soft); font-size: 13.5px; }
 .mat-intro { margin: 0; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .mat-horo { margin: 0; color: var(--muted); }
-.verified { margin-left: 8px; font: 600 11px 'DM Sans', sans-serif; padding: 2px 8px; border-radius: 99px; background: #173a2e; color: var(--good); vertical-align: middle; }
+.verified { margin-left: 8px; font: 600 11px 'DM Sans Variable', 'DM Sans', sans-serif; padding: 2px 8px; border-radius: 99px; background: #173a2e; color: var(--good); vertical-align: middle; }
 .reason-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
 .reason-chips li { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--c-accent-soft); border: 1px solid var(--c-accent-line); color: #f1d58f; }
 .reason-chips li.discuss { background: var(--c-surface-raised); border-color: var(--c-line-strong); color: var(--c-text-soft); }

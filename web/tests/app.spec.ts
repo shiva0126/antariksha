@@ -20,6 +20,12 @@ async function setting(page: Page, label: 'Language' | 'Month system', value: st
   if (!back.includes('#me/settings')) await page.goto(back);
 }
 
+// Ask Astrisk asks once, per account, to acknowledge that answers are automated.
+async function ackChat(page: Page) {
+  const b = page.getByRole('button', { name: 'I understand' });
+  await b.waitFor({ timeout: 3000 }).then(() => b.click()).catch(() => undefined);
+}
+
 async function openChart(page: Page) {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
@@ -63,6 +69,7 @@ test('kundali: placement, dasha, tabs and no horizontal overflow', async ({ page
 test('chat answers from the chart and keeps history across reloads', async ({ page }) => {
   await openChart(page);
   await page.getByRole('tab', { name: 'Ask Astrisk' }).click();
+  await ackChat(page);
   await page.getByRole('button', { name: 'What does my chart say about my career?' }).click();
   await expect(page.locator('.msg-assistant:not(:has(.typing))').first()).toContainText('work, responsibility');
   await page.getByRole('textbox', { name: 'Your question' }).fill('Do I have Mangal dosha?');
@@ -220,6 +227,7 @@ test('chat answers are machine-translated with the English original kept', async
   await openChart(page);
   await setting(page, 'Language', 'kn');
   await page.getByRole('tab', { name: kn('Ask Astrisk') }).click();
+  await ackChat(page);
   await page.getByRole('textbox', { name: 'Your question' }).fill('What does my Moon sign say?');
   await page.getByRole('textbox', { name: 'Your question' }).press('Enter');
   const answer = page.locator('.msg-assistant:not(:has(.typing))').last();
@@ -252,6 +260,7 @@ test('hindi interface and purnimanta months', async ({ page }) => {
 test('delete all my data removes chats from the server', async ({ page, request }) => {
   await openChart(page);
   await page.getByRole('tab', { name: 'Ask Astrisk' }).click();
+  await ackChat(page);
   await page.getByRole('button', { name: 'More questions…' }).click();
   await page.getByRole('button', { name: 'Explain my yogas' }).click();
   await expect(page.locator('.msg-assistant:not(:has(.typing))')).toHaveCount(1);

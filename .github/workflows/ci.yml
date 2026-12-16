@@ -1,0 +1,68 @@
+# Runs on every push and pull request: Go tests (with a throwaway Postgres
+# with pgvector, for the account and matrimony tests), web unit tests, the
+# TypeScript build, and vulnerability checks. The Playwright browser suite
+# still runs locally with scripts/test-browser.sh before each deploy.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: panchang
+          POSTGRES_PASSWORD: panchang
+          POSTGRES_DB: panchang_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U panchang" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CGO_ENABLED: "1"
+      PGHOST: localhost
+      PGUSER: panchang
+      PGPASSWORD: panchang
+      ACCOUNT_TEST_DATABASE_URL: postgresql://panchang:panchang@localhost:5432/panchang_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Migrate the test database
+        run: scripts/migrate.sh panchang_test
+      - name: gofmt
+        run: test -z "$(gofmt -l api cmd engine reading corpus divination)"
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm test
+      - run: npx vite build
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high

@@ -76,7 +76,7 @@ func main() {
 		}))
 		handler = mux
 	}
-	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: api.SecurityHeaders(handler), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("listening on %s", addr)
 	log.Fatal(srv.ListenAndServe())
 }
