@@ -99,3 +99,31 @@ func TestAyanamsaChoiceShiftsLongitudes(t *testing.T) {
 		t.Fatal("unknown ayanamsa accepted")
 	}
 }
+
+func TestBhadraIsTheVishtiKarana(t *testing.T) {
+	e := New("../ephe")
+	z, _ := time.LoadLocation("Asia/Kolkata")
+	loc := Location{Lat: 23.1765, Lon: 75.7885, TZ: "Asia/Kolkata"}
+	found := 0
+	for d := time.Date(2026, 9, 1, 12, 0, 0, 0, z); d.Month() == 9; d = d.AddDate(0, 0, 1) {
+		c, err := e.Calculate(d, loc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Day.Bhadra != nil {
+			found++
+			if c.Day.Bhadra.Start == "" || c.Day.Bhadra.End == "" {
+				t.Fatalf("%s: %+v", c.Day.Date, c.Day.Bhadra)
+			}
+		}
+		// When the karana at sunrise is Vishti, Bhadra starts at sunrise.
+		if c.Day.Karana.Name == "Vishti" && (c.Day.Bhadra == nil || c.Day.Bhadra.Start != c.Day.Sunrise) {
+			t.Fatalf("%s: Vishti at sunrise but Bhadra %+v", c.Day.Date, c.Day.Bhadra)
+		}
+	}
+	// Vishti comes 8 times a lunar month and lasts about 12 hours, so it
+	// often spans two sunrise-to-sunrise days: 8 to 16 days a month.
+	if found < 8 || found > 16 {
+		t.Fatalf("Bhadra on %d days in September 2026", found)
+	}
+}

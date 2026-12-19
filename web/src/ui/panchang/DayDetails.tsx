@@ -24,6 +24,7 @@ export function DayDetails({ day, placeName }: { day: PanchangDay; placeName: st
   ];
   const windows: [string, { start: string; end: string }, 'good' | 'bad'][] = [
     [t('Abhijit muhurta'), day.abhijit, 'good'], [t('Rahu kaal'), day.rahu_kaal, 'bad'], [t('Yamaganda'), day.yamaganda, 'bad'], [t('Gulika kaal'), day.gulika, 'bad'],
+    ...(day.bhadra ? [[t('Bhadra'), day.bhadra, 'bad'] as [string, { start: string; end: string }, 'bad']] : []),
   ];
   const chog = (d: boolean) => day.choghadiya.slice(d ? 0 : 8, d ? 8 : 16);
   return (
@@ -49,7 +50,7 @@ export function DayDetails({ day, placeName }: { day: PanchangDay; placeName: st
         <article className="card">
           <h3>{t('Muhurta windows')}</h3>
           <dl className="kv">{windows.map(([k, w, kind]) => <div key={k} className={'win-' + kind}><dt>{k}</dt><dd>{w.start} – {w.end}</dd></div>)}</dl>
-          <p className="muted small">Abhijit is auspicious; Rahu kaal, Yamaganda and Gulika are traditionally avoided for new beginnings.</p>
+          <p className="muted small">Abhijit is auspicious; Rahu kaal, Yamaganda, Gulika and Bhadra (Vishti karana) are traditionally avoided for new beginnings.</p>
         </article>
         <article className="card">
           <h3>{t('Choghadiya')}</h3>

@@ -2,7 +2,7 @@ package engine
 
 import "time"
 
-const SchemaVersion = 5
+const SchemaVersion = 6 // 6: Bhadra (Vishti karana) window
 
 type Location struct {
 	Lat float64 `json:"lat"`
@@ -46,7 +46,10 @@ type Day struct {
 	Gulika        Window       `json:"gulika"`
 	Abhijit       Window       `json:"abhijit"`
 	Choghadiya    []Choghadiya `json:"choghadiya"`
-	Festivals     []string     `json:"festivals"`
+	// Bhadra is the Vishti karana between this sunrise and the next, when
+	// auspicious work is traditionally avoided; nil when there is none.
+	Bhadra    *Window  `json:"bhadra,omitempty"`
+	Festivals []string `json:"festivals"`
 }
 
 type Computed struct {

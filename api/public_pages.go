@@ -155,6 +155,9 @@ func (s *Server) publicPanchang(w http.ResponseWriter, r *http.Request) {
 	row("Rahu kaal", day.RahuKaal.Start+" – "+day.RahuKaal.End)
 	row("Yamaganda", day.Yamaganda.Start+" – "+day.Yamaganda.End)
 	row("Gulika kaal", day.Gulika.Start+" – "+day.Gulika.End)
+	if day.Bhadra != nil {
+		row("Bhadra (Vishti karana)", day.Bhadra.Start+" – "+day.Bhadra.End)
+	}
 	if day.Abhijit.Start != "" {
 		row("Abhijit muhurta", day.Abhijit.Start+" – "+day.Abhijit.End)
 	}

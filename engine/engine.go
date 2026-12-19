@@ -137,6 +137,15 @@ func (e *Engine) Calculate(date time.Time, loc Location) (Computed, error) {
 		Tithi: Limb{tithiNames[tithi], tithi + 1, dayClock(tithiEnd, date, zone)}, Nakshatra: Limb{nakshatraNames[nak], nak + 1, dayClock(nakEnd, date, zone)},
 		Yoga: Limb{yogaNames[yoga], yoga + 1, dayClock(yogaEnd, date, zone)}, Karana: Limb{karanaName(half), half + 1, dayClock(karanaEnd, date, zone)}, Festivals: []string{},
 	}
+	if b, err := bhadra(sunriseJD, nextRise, a.diff); err != nil {
+		return Computed{}, err
+	} else if b != nil {
+		start := dayClock(b[0], date, zone)
+		if b[0] == sunriseJD {
+			start = day.Sunrise // same rounding as the sunrise shown
+		}
+		day.Bhadra = &Window{start, dayClock(b[1], date, zone)}
+	}
 	fest, err := festivalsFor(sunriseJD, sunsetJD, nextRise, month, tithi)
 	if err != nil {
 		return Computed{}, err
@@ -212,6 +221,29 @@ func newMoonAfter(jd float64) (float64, error) {
 		a = b
 	}
 	return 0, fmt.Errorf("could not bracket new moon")
+}
+
+// bhadra finds the Vishti karana between from and to (Julian days): the
+// karana halves are walked from sunrise to the next sunrise. It returns the
+// window clipped to the day, or nil.
+func bhadra(from, to, diff float64) ([]float64, error) {
+	start, d := from, diff
+	for i := 0; i < 6 && start < to; i++ {
+		end, err := findBoundary(start, d, 6, func(x angles) float64 { return x.diff })
+		if err != nil {
+			return nil, err
+		}
+		if karanaName(int(math.Mod(d, 360)/6)) == "Vishti" {
+			return []float64{start, math.Min(end, to)}, nil
+		}
+		start = end + 1e-6
+		a, err := positions(start)
+		if err != nil {
+			return nil, err
+		}
+		d = a.diff
+	}
+	return nil, nil
 }
 
 func findBoundary(start, initial, segment float64, value func(angles) float64) (float64, error) {
