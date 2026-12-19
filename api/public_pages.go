@@ -242,7 +242,9 @@ func (s *Server) publicFestivals(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(&b, `</ul><p><a href="/festivals/%d">← %d</a> · <a href="/festivals/%d">%d →</a></p>`, y-1, y-1, y+1, y+1)
 		body = template.HTML(b.String())
-		festivalPages.Store(y, body)
+		if len(items) > 0 {
+			festivalPages.Store(y, body)
+		}
 	}
 	renderPublic(w, publicPage{Title: fmt.Sprintf("Hindu festival calendar %d", y), Description: fmt.Sprintf("Dates of Hindu festivals and vrat in %d: Diwali, Navaratri, Ekadashi, Sankranti and more.", y), Canonical: fmt.Sprintf("%s/festivals/%d", publicOrigin, y), Year: y, Body: body.(template.HTML)})
 }
@@ -251,7 +253,9 @@ func (s *Server) festivalList(ctx context.Context, y int) ([]Festival, error) {
 	if store, ok := s.cache.(interface {
 		Festivals(context.Context, int, string) ([]Festival, error)
 	}); ok {
-		return store.Festivals(ctx, y, "")
+		if items, err := store.Festivals(ctx, y, ""); err == nil && len(items) > 0 {
+			return items, nil
+		}
 	}
 	// Without the festival store, read each day's panchang at Ujjain.
 	var out []Festival

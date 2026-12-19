@@ -46,3 +46,11 @@ func doHandler(t *testing.T, s *Server, path string) (int, map[string]any, strin
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 	return w.Code, nil, w.Body.String()
 }
+
+func TestPublicFestivalCalendar(t *testing.T) {
+	s := NewServer(realEngine(t), NoCache{}, nil)
+	code, _, body := doHandler(t, s, "/festivals/2026")
+	if code != 200 || !strings.Contains(body, "Diwali") || !strings.Contains(body, "Ganesh Chaturthi") {
+		t.Fatalf("%d %s", code, body[:min(400, len(body))])
+	}
+}
