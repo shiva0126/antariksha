@@ -74,3 +74,28 @@ func TestBirthChartNodesAreOpposite(t *testing.T) {
 		t.Fatalf("invalid houses: %+v", c.Houses)
 	}
 }
+
+func TestAyanamsaChoiceShiftsLongitudes(t *testing.T) {
+	e := New("../ephe")
+	in := ChartInput{Date: "1996-05-14", Time: "10:15", Lat: 12.97, Lon: 77.59, TZ: "Asia/Kolkata"}
+	lahiri, _ := e.BirthChart(in)
+	raman, err := e.BirthChartAyanamsa(in, "raman")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kp, _ := e.BirthChartAyanamsa(in, "kp")
+	// Raman's ayanamsa is about 1.4 degrees smaller than Lahiri's, KP about 0.1.
+	d := raman.Grahas[0].Longitude - lahiri.Grahas[0].Longitude
+	k := kp.Grahas[0].Longitude - lahiri.Grahas[0].Longitude
+	if d < 1.2 || d > 1.6 || k < 0.0 || k > 0.2 || raman.Ayanamsa != "raman" {
+		t.Fatalf("raman shift %.3f, kp shift %.3f", d, k)
+	}
+	// The default stays Lahiri afterwards (the setting is per call).
+	again, _ := e.BirthChart(in)
+	if again.Grahas[0].Longitude != lahiri.Grahas[0].Longitude {
+		t.Fatal("ayanamsa leaked into the next chart")
+	}
+	if _, err := e.BirthChartAyanamsa(in, "fagan"); err == nil {
+		t.Fatal("unknown ayanamsa accepted")
+	}
+}

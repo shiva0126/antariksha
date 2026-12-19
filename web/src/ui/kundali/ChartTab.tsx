@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { getVarga } from '../../api/client';
+import { getChart, getVarga } from '../../api/client';
 import type { ChartInput, ChartResponse, Graha, ReadingResponse } from '../../api/types';
 import { CircularWheel } from '../../chart2d/CircularWheel';
 import { NorthIndian } from '../../chart2d/NorthIndian';
@@ -24,7 +24,16 @@ export function ChartTab({ chart: natal, birth, reading, onAsk }: { chart: Chart
     getVarga(birth, varga, ctrl.signal).then(r => setVchart(r.chart)).catch(e => { if (e.name !== 'AbortError') setVError(e.message); });
     return () => ctrl.abort();
   }, [varga, birth]);
-  const chart = varga === 1 ? natal : vchart ?? natal;
+  // The chart view can use another ayanamsa; readings and dashas stay Lahiri.
+  const [ayan, setAyan] = useState<'lahiri' | 'raman' | 'kp'>('lahiri');
+  const [achart, setAchart] = useState<ChartResponse>();
+  useEffect(() => {
+    if (ayan === 'lahiri') { setAchart(undefined); return; }
+    const ctrl = new AbortController();
+    getChart(birth, ctrl.signal, ayan).then(setAchart).catch(e => { if (e.name !== 'AbortError') setVError(e.message); });
+    return () => ctrl.abort();
+  }, [ayan, birth]);
+  const chart = varga === 1 ? (ayan === 'lahiri' ? natal : achart ?? natal) : vchart ?? natal;
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem('antariksha.layout') as Layout) || 'south');
   const [selected, setSelected] = useState<Graha>();
   const [can3d] = useState(webgl);
@@ -45,6 +54,11 @@ export function ChartTab({ chart: natal, birth, reading, onAsk }: { chart: Chart
             {vargas.map(([n, name, theme]) => <option key={n} value={n}>{name} · {theme}</option>)}
           </select>
         </label>
+        {varga === 1 && <label className="field compact varga-select"><span>Ayanamsa</span>
+          <select value={ayan} onChange={e => setAyan(e.target.value as typeof ayan)} aria-label="Ayanamsa">
+            <option value="lahiri">Lahiri (Chitrapaksha)</option><option value="raman">Raman</option><option value="kp">KP (Krishnamurti)</option>
+          </select></label>}
+        {ayan !== 'lahiri' && varga === 1 && <p className="muted small">Showing the chart with the {ayan === 'kp' ? 'KP' : 'Raman'} ayanamsa. Readings, dashas, matching and the other tabs use Lahiri.</p>}
         {vError && <p className="form-error">{vError}</p>}
         <div className="chart-stage">
           {layout === 'dome' && can3d && varga === 1 ? (

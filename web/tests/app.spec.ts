@@ -52,6 +52,9 @@ test('kundali: placement, dasha, tabs and no horizontal overflow', async ({ page
   await expect(page.locator('svg [data-house="9"]')).toContainText('Chandra');
   await page.getByRole('tab', { name: 'Circular' }).click();
   await expect(page.locator('svg [data-longitude]')).toHaveCount(9);
+  await page.getByLabel('Ayanamsa').selectOption('raman');
+  await expect(page.getByText(/Showing the chart with the Raman ayanamsa/)).toBeVisible();
+  await page.getByLabel('Ayanamsa').selectOption('lahiri');
   await page.getByRole('tab', { name: 'Planets' }).click();
   await expect(page.locator('.planet-table').first().locator('tbody tr')).toHaveCount(9);
   await page.getByRole('tab', { name: 'Timing' }).click();

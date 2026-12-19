@@ -98,12 +98,20 @@ func (s *Server) chart(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, fmt.Errorf("invalid lon"))
 		return
 	}
-	if q.Get("ayanamsa") != "" && q.Get("ayanamsa") != "lahiri" {
-		problem(w, 400, fmt.Errorf("only lahiri ayanamsa is supported"))
-		return
-	}
 	in := engine.ChartInput{Date: q.Get("date"), Time: q.Get("time"), Lat: lat, Lon: lon, TZ: q.Get("tz")}
-	chart, e := s.engine.BirthChart(in)
+	var chart engine.Chart
+	if a := q.Get("ayanamsa"); a != "" && a != "lahiri" {
+		ac, ok := s.engine.(interface {
+			BirthChartAyanamsa(engine.ChartInput, string) (engine.Chart, error)
+		})
+		if !ok {
+			problem(w, 400, fmt.Errorf("only lahiri ayanamsa is supported"))
+			return
+		}
+		chart, e = ac.BirthChartAyanamsa(in, a)
+	} else {
+		chart, e = s.engine.BirthChart(in)
+	}
 	if e != nil {
 		problem(w, 400, e)
 		return

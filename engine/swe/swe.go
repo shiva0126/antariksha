@@ -42,6 +42,10 @@ func SetEphemerisPath(path string) {
 
 func SetLahiri() { C.swe_set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0) }
 
+// SetRaman and SetKrishnamurti select the B. V. Raman and KP ayanamsas.
+func SetRaman()        { C.swe_set_sid_mode(C.SE_SIDM_RAMAN, 0, 0) }
+func SetKrishnamurti() { C.swe_set_sid_mode(C.SE_SIDM_KRISHNAMURTI, 0, 0) }
+
 func Close() { C.swe_close() }
 
 // Ayanamsa returns the configured (Lahiri) ayanamsa in degrees at a UT Julian day.

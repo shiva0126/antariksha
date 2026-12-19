@@ -18,8 +18,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const query = (input: ChartInput, extra: Record<string, string> = {}) =>
   new URLSearchParams({ date: input.date, time: input.time, lat: String(input.lat), lon: String(input.lon), tz: input.tz, ...extra });
 
-export const getChart = (input: ChartInput, signal?: AbortSignal) =>
-  request<ChartResponse>(`/api/chart?${query(input, { ayanamsa: 'lahiri' })}`, { signal });
+export const getChart = (input: ChartInput, signal?: AbortSignal, ayanamsa: 'lahiri' | 'raman' | 'kp' = 'lahiri') =>
+  request<ChartResponse>(`/api/chart?${query(input, { ayanamsa })}`, { signal });
 
 export const getReading = (input: ChartInput, signal?: AbortSignal) =>
   request<ReadingResponse>(`/api/reading?${query(input)}`, { signal });

@@ -48,8 +48,25 @@ type Chart struct {
 	Houses        Houses     `json:"houses"`
 }
 
-func (e *Engine) BirthChart(in ChartInput) (Chart, error) {
+// Ayanamsas the chart view offers; readings use Lahiri.
+var Ayanamsas = []string{"lahiri", "raman", "kp"}
+
+func (e *Engine) BirthChart(in ChartInput) (Chart, error) { return e.BirthChartAyanamsa(in, "lahiri") }
+
+// BirthChartAyanamsa casts the chart with the named ayanamsa (lahiri, raman
+// or kp).
+func (e *Engine) BirthChartAyanamsa(in ChartInput, ayanamsa string) (Chart, error) {
 	defer e.begin()()
+	switch ayanamsa {
+	case "", "lahiri":
+		ayanamsa = "lahiri"
+	case "raman":
+		swe.SetRaman()
+	case "kp":
+		swe.SetKrishnamurti()
+	default:
+		return Chart{}, fmt.Errorf("ayanamsa must be lahiri, raman or kp")
+	}
 	if math.IsNaN(in.Lat) || math.IsInf(in.Lat, 0) || math.IsNaN(in.Lon) || math.IsInf(in.Lon, 0) || in.Lat < -90 || in.Lat > 90 || in.Lon < -180 || in.Lon > 180 || in.TZ == "" {
 		return Chart{}, fmt.Errorf("valid latitude, longitude and IANA timezone are required")
 	}
@@ -89,7 +106,7 @@ func (e *Engine) BirthChart(in ChartInput) (Chart, error) {
 	for i := range cusps {
 		cusps[i] = normalize(math.Floor(asc/30)*30 + float64(i)*30)
 	}
-	return Chart{SchemaVersion: SchemaVersion, Input: in, Ayanamsa: "lahiri", Ascendant: Point{asc, rashiNames[int(asc/30)], math.Mod(asc, 30)}, Grahas: gs, Houses: Houses{"whole_sign", cusps}}, nil
+	return Chart{SchemaVersion: SchemaVersion, Input: in, Ayanamsa: ayanamsa, Ascendant: Point{asc, rashiNames[int(asc/30)], math.Mod(asc, 30)}, Grahas: gs, Houses: Houses{"whole_sign", cusps}}, nil
 }
 func makeGraha(id, name string, lon, lat, dist, speed float64) Graha {
 	lon = normalize(lon)
