@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { postMatch, postMatchChat } from '../../api/client';
 import { Explanation } from './Explanation';
+import { ShareButton } from '../common/ShareButton';
 import { MatchChat } from './MatchChat';
 import type { MatchResponse } from '../../api/types';
 import { grahaEnglish } from '../../astro/format';
@@ -85,6 +86,7 @@ export function MatchPage() {
               <p className="muted">{boy.name || t('Groom')}: {m.boy_moon} · {girl.name || t('Bride')}: {m.girl_moon}</p>
               {m.doshas.length > 0 ? <ul className="tag-list">{m.doshas.map(d => <li key={d} className="tag tag-caution">{d}</li>)}</ul> : <p className="good-text">No koota dosha.</p>}
               {m.exceptions.map(x => <p key={x} className="muted small">✓ {x}</p>)}
+              <ShareButton text={`Our kundali matching on Astrisk: ${m.total} of 36 gunas, ${m.porutham_good} of 10 poruthams. Free horoscope matching:`} url="https://astrisk.space" label="Share result" />
             </div>
           </div>
           {result.overview && (

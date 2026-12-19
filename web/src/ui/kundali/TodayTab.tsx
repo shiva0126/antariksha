@@ -6,6 +6,7 @@ import { grahaEnglish, longDate } from '../../astro/format';
 import { useMonthName, useNames, useT } from '../../i18n';
 import { FestivalChips } from '../panchang/DayDetails';
 import { TransitNow } from './TransitNow';
+import { ShareButton } from '../common/ShareButton';
 
 /** One plain sentence for the day from tara bala (the Moon's star counted
  *  from the birth star) and chandra bala (its sign counted from the natal
@@ -38,6 +39,7 @@ export function TodayTab({ birth }: { birth: ChartInput }) {
         <p className="kicker">{t('Today')} · {longDate(p.date)}</p>
         <h2>{verdict}</h2>
         {data.sade_sati.active && <p>Saturn's 7½-year Sade Sati is running: a time for patience and steady effort.</p>}
+        <ShareButton text={`Today's panchang: ${p.tithi.name}, ${p.nakshatra.name} nakshatra.`} url="https://astrisk.space/panchang" label="Share today's panchang" />
         <p className="muted small">You are in {grahaEnglish(d.maha ?? '')}'s main period, with {grahaEnglish(d.antara ?? '')}'s sub-period until {longDate(d.to)}. <a href="#kundali/dasha">Timing for the coming months →</a></p>
       </article>
       {data.week && data.week.length > 0 && (

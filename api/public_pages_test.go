@@ -54,3 +54,14 @@ func TestPublicFestivalCalendar(t *testing.T) {
 		t.Fatalf("%d %s", code, body[:min(400, len(body))])
 	}
 }
+
+func TestPublicCalendarFeed(t *testing.T) {
+	s := NewServer(realEngine(t), NoCache{}, nil)
+	code, _, body := doHandler(t, s, "/calendar/mysuru.ics")
+	if code != 200 || !strings.HasPrefix(body, "BEGIN:VCALENDAR") || !strings.Contains(body, "BEGIN:VEVENT") || !strings.Contains(body, "/panchang/mysuru/") {
+		t.Fatalf("%d %s", code, body[:min(300, len(body))])
+	}
+	if code, _, _ := doHandler(t, s, "/calendar/atlantis.ics"); code != 404 {
+		t.Fatal(code)
+	}
+}

@@ -595,3 +595,4 @@ h2.h3 { font-size: var(--fs-18, 18px); margin: 0; }
 .chat-notice { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--c-accent-line); border-radius: 12px; background: var(--c-accent-soft); }
 .chat-notice ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .chat-label { margin: 6px 2px 0; }
+.share { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; } .share-menu { display: inline-flex; gap: 6px; }

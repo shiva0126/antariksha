@@ -94,6 +94,7 @@ func (s *Server) publicRoutes() {
 	s.mux.HandleFunc("GET /festivals/{year}", s.publicFestivals)
 	s.mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	s.mux.HandleFunc("GET /robots.txt", robots)
+	s.mux.HandleFunc("GET /calendar/{file}", s.publicCalendar)
 }
 
 func (s *Server) publicPanchangIndex(w http.ResponseWriter, r *http.Request) {
@@ -167,8 +168,11 @@ func (s *Server) publicPanchang(w http.ResponseWriter, r *http.Request) {
 	}
 	prev, next := d.AddDate(0, 0, -1).Format("2006-01-02"), d.AddDate(0, 0, 1).Format("2006-01-02")
 	fmt.Fprintf(&b, `<p><a href="/panchang/%s/%s">← Previous day</a> · <a href="/panchang/%s/%s">Next day →</a></p>`, c.Slug, prev, c.Slug, next)
+	share := fmt.Sprintf("%s panchang %s: %s, %s nakshatra, rahu kaal %s–%s %s", c.Name, d.Format("2 Jan"), day.Tithi.Name, day.Nakshatra.Name, day.RahuKaal.Start, day.RahuKaal.End, canonicalFor(c.Slug, d))
+	fmt.Fprintf(&b, `<p><a href="https://wa.me/?text=%s">Share on WhatsApp</a></p>`, template.URLQueryEscaper(share))
+	fmt.Fprintf(&b, `<p><a href="webcal://astrisk.space/calendar/%s.ics">Add %s festivals to your calendar</a> (Google, Apple or Outlook; updates daily).</p>`, c.Slug, esc(c.Name))
 	b.WriteString(`<p class="muted">Times are local (IST) for ` + esc(c.Name) + `. Other cities: <a href="/panchang">all cities</a>.</p>`)
-	canonical := fmt.Sprintf("%s/panchang/%s/%s", publicOrigin, c.Slug, d.Format("2006-01-02"))
+	canonical := canonicalFor(c.Slug, d)
 	renderPublic(w, publicPage{
 		Title:       fmt.Sprintf("%s panchang %s: tithi, nakshatra, rahu kaal", c.Name, d.Format("2 January 2006")),
 		Description: fmt.Sprintf("%s panchang for %s: %s, %s nakshatra, rahu kaal %s–%s, sunrise %s.", c.Name, date, day.Tithi.Name, day.Nakshatra.Name, day.RahuKaal.Start, day.RahuKaal.End, day.Sunrise),
@@ -303,4 +307,49 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 func robots(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = fmt.Fprintf(w, "User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: %s/sitemap.xml\n", publicOrigin)
+}
+
+var icsCache sync.Map // city|date -> feed
+
+// publicCalendar is a subscribable festival and vrat feed for a city (this
+// year and next), so calendar apps can remind people without an account.
+func (s *Server) publicCalendar(w http.ResponseWriter, r *http.Request) {
+	c, ok := cityBySlug(strings.TrimSuffix(r.PathValue("file"), ".ics"))
+	if !ok || !strings.HasSuffix(r.PathValue("file"), ".ics") {
+		http.NotFound(w, r)
+		return
+	}
+	now := time.Now().In(ist)
+	key := c.Slug + "|" + now.Format("2006-01-02")
+	feed, ok := icsCache.Load(key)
+	if !ok {
+		loc := engine.Location{Lat: c.Lat, Lon: c.Lon, TZ: "Asia/Kolkata"}
+		var b strings.Builder
+		b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Astrisk//Panchang//EN\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:Hindu festivals (" + c.Name + ") · Astrisk\r\nREFRESH-INTERVAL;VALUE=DURATION:P1D\r\nX-PUBLISHED-TTL:P1D\r\n")
+		stamp := time.Now().UTC().Format("20060102T150405Z")
+		for d := time.Date(now.Year(), now.Month(), 1, 12, 0, 0, 0, ist); d.Before(time.Date(now.Year()+1, 12, 31, 13, 0, 0, 0, ist)); d = d.AddDate(0, 0, 1) {
+			day, err := s.get(r.Context(), d, loc)
+			if err != nil {
+				http.Error(w, "calendar unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			for _, f := range day.Festivals {
+				uid := fmt.Sprintf("%s-%s-%s@astrisk.space", d.Format("20060102"), c.Slug, strings.ReplaceAll(strings.ToLower(f), " ", "-"))
+				fmt.Fprintf(&b, "BEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:%s\r\nDTSTART;VALUE=DATE:%s\r\nDTEND;VALUE=DATE:%s\r\nSUMMARY:%s\r\nDESCRIPTION:%s\r\nURL:%s/panchang/%s/%s\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\n",
+					icsEscape(uid), stamp, d.Format("20060102"), d.AddDate(0, 0, 1).Format("20060102"), icsEscape(f),
+					icsEscape(fmt.Sprintf("%s paksha %s, %s month. Sunrise %s, rahu kaal %s–%s in %s.", day.Paksha, day.Tithi.Name, day.LunarMonth, day.Sunrise, day.RahuKaal.Start, day.RahuKaal.End, c.Name)),
+					publicOrigin, c.Slug, d.Format("2006-01-02"))
+			}
+		}
+		b.WriteString("END:VCALENDAR\r\n")
+		feed = b.String()
+		icsCache.Store(key, feed)
+	}
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(feed.(string)))
+}
+
+func canonicalFor(slug string, d time.Time) string {
+	return fmt.Sprintf("%s/panchang/%s/%s", publicOrigin, slug, d.Format("2006-01-02"))
 }
