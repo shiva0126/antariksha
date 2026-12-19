@@ -54,6 +54,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     {mode === 'login' && <details className="login-legacy"><summary>Existing account without an email?</summary><label><input type="checkbox" checked={legacy} onChange={e => setLegacy(e.target.checked)} /> Use my original handle</label></details>}
     <p className="login-foot">Your profile starts private. You choose what to share.</p>
     {mode === 'register' && <p className="login-note small">Astrisk is for people aged 18 and over. Creating an account means you agree to the <a href="/legal/terms.html">Terms</a> and <a href="/legal/privacy.html">Privacy policy</a>.</p>}
+    <nav className="login-public" aria-label="Free without an account"><a href="/panchang">Panchang today</a> · <a href="/rashifal">Rashifal</a> · <a href={`/festivals/${new Date().getFullYear()}`}>Festival calendar</a></nav>
     <nav className="login-legal" aria-label="Legal"><a href="/legal/privacy.html">Privacy</a> · <a href="/legal/terms.html">Terms</a> · <a href="/legal/disclaimer.html">Disclaimer</a> · <a href="/legal/grievance.html">Grievances</a></nav>
     {mode === 'login' && adminEntry && <a className="login-admin" href="#kundali">Back to member sign in</a>}
   </section></main>;

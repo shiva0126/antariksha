@@ -65,6 +65,10 @@ func main() {
 		mux := http.NewServeMux()
 		mux.Handle("/api/", handler)
 		mux.Handle("/healthz", handler)
+		// Public, crawlable pages rendered by the API (see api/public_pages.go).
+		for _, p := range []string{"/panchang", "/panchang/", "/rashifal", "/festivals/", "/sitemap.xml", "/robots.txt"} {
+			mux.Handle(p, handler)
+		}
 		_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 		files := http.FileServer(http.Dir(dir))
 		mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -18,3 +18,4 @@
 .login-lang { position: absolute; top: 12px; right: 12px; } .login-lang select { min-height: 36px; padding: 4px 8px; width: auto; } .login-card { position: relative; } .login-code-link { justify-self: start; }
 .login-admin { font-size: 12px; color: var(--c-text-faint); }
 .login-legal { font-size: 12px; color: var(--c-text-faint); text-align: center; } .login-legal a { color: var(--c-text-muted); }
+.login-public { font-size: 14px; text-align: center; } .login-public a { color: var(--c-accent); }

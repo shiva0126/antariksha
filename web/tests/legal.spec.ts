@@ -12,6 +12,12 @@ test('legal pages are public and the strict security policy breaks nothing', asy
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
   }
   await expect(page.locator('[data-grievance-name]').first()).not.toBeEmpty();
+  // Public panchang pages need no account.
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Free without an account' }).getByRole('link', { name: 'Panchang today' }).click();
+  await page.getByRole('link', { name: /Bengaluru panchang today/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bengaluru panchang');
+  await expect(page.locator('table')).toContainText('Rahu kaal');
   const res = await page.request.get('/legal/privacy.html');
   expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   // Signed in: the app's main sections load under the same policy.

@@ -73,6 +73,7 @@ func (s *Server) routes() {
 	s.mux.Handle("POST /api/chat", s.limit(s.chat, 20))
 	s.mux.HandleFunc("GET /api/chat/history", s.chatHistory)
 	s.featureRoutes()
+	s.publicRoutes()
 	s.accountRoutes()
 	s.adminRoutes()
 	s.chartStoreRoutes()
